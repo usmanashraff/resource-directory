@@ -17,13 +17,18 @@ export default function AdminPortalLayout({
       <aside className="hidden border-r bg-card lg:block">
         <div className="sticky top-0 flex h-screen flex-col gap-6 p-4">
           <p className="px-3 pt-2 text-lg font-semibold">Resource Directory</p>
-          <AdminNav />
+          {/* usePathname() needs a boundary on dynamic routes. */}
+          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+            <AdminNav />
+          </Suspense>
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
         <header className="sticky top-0 z-10 flex min-h-16 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur md:px-6">
-          <AdminMobileNav />
+          <Suspense fallback={<Skeleton className="size-11" />}>
+            <AdminMobileNav />
+          </Suspense>
           <p className="truncate text-sm font-semibold lg:hidden">
             Admin portal
           </p>

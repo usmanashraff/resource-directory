@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Copy, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteSurveyAction,
@@ -55,6 +56,13 @@ export function SurveyRowActions({ surveyId, title }: SurveyRowActionsProps) {
 
   return (
     <div className="flex flex-wrap gap-2">
+      <Button
+        nativeButton={false}
+        render={<Link href={`/admin/surveys/${surveyId}`} />}
+      >
+        <Pencil aria-hidden="true" />
+        Edit
+      </Button>
       <Button
         type="button"
         variant="outline"
