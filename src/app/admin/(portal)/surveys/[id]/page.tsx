@@ -5,6 +5,10 @@ import { ArrowLeft } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
 import { SurveyEditor } from "@/components/admin/survey/survey-editor";
 import { SurveyStatusBadge } from "@/components/admin/survey/survey-status-badge";
+import {
+  buildSurveyDefinition,
+  canonicalJson,
+} from "@/features/survey/survey-definition";
 import { getSurveyForEditor } from "@/features/survey/survey-queries";
 import { requireAdmin } from "@/lib/admin-auth";
 
@@ -32,6 +36,18 @@ async function EditSurveyContent({ params }: EditSurveyPageProps) {
 
   if (!survey) notFound();
 
+  const built = buildSurveyDefinition(survey);
+  const latest = survey.versions[0];
+  const publishInfo = {
+    latestVersion: latest?.version ?? null,
+    publishedAt: latest?.publishedAt.toISOString() ?? null,
+    hasChanges:
+      !built.ok ||
+      !latest ||
+      canonicalJson(latest.definition) !== canonicalJson(built.definition),
+    problems: built.ok ? [] : built.problems,
+  };
+
   return (
     <section className="space-y-6">
       <div className="space-y-3">
@@ -48,7 +64,7 @@ async function EditSurveyContent({ params }: EditSurveyPageProps) {
         </div>
       </div>
 
-      <SurveyEditor survey={survey} />
+      <SurveyEditor survey={survey} publishInfo={publishInfo} />
     </section>
   );
 }

@@ -33,6 +33,11 @@ export async function getSurveyForEditor(id: number) {
         orderBy: { sortOrder: "asc" },
         include: { options: { orderBy: { sortOrder: "asc" } } },
       },
+      versions: {
+        orderBy: { version: "desc" },
+        take: 1,
+        select: { version: true, publishedAt: true, definition: true },
+      },
     },
   });
 }
