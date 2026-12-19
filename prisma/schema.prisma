@@ -33,3 +33,84 @@ model Admin {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 }
+
+enum SurveyStatus {
+  DRAFT
+  PUBLISHED
+  UNPUBLISHED
+}
+
+enum SurveyFieldType {
+  SHORT_TEXT
+  LONG_TEXT
+  NUMBER
+  EMAIL
+  PHONE
+  URL
+  SINGLE_SELECT
+  RADIO
+  MULTI_SELECT
+  TIME
+  DAY_OF_WEEK
+  IMAGE_UPLOAD
+  SECTION_HEADING
+  TERMS_ACKNOWLEDGEMENT
+}
+
+model Survey {
+  id             Int          @id @default(autoincrement())
+  title          String
+  introText      String       @default("")
+  deadlineText   String?
+  contactName    String?
+  contactEmail   String?
+  closingMessage String       @default("")
+  termsText      String       @default("")
+  status         SurveyStatus @default(DRAFT)
+  // Tells the home page which fields feed the card title, category badge,
+  // address, image and highlights. Validated with Zod in the application.
+  cardMapping    Json
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  fields SurveyField[]
+
+  @@index([status])
+}
+
+model SurveyField {
+  id          Int             @id @default(autoincrement())
+  surveyId    Int
+  survey      Survey          @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  // Stable identifier used as the key of stored answers. Never reused.
+  key         String
+  type        SurveyFieldType
+  label       String
+  helperText  String?
+  placeholder String?
+  required    Boolean         @default(false)
+  sortOrder   Int
+  allowOther  Boolean         @default(false)
+  allowNA     Boolean         @default(false)
+  // Validation rules (length, word limit, number range, format preset).
+  validation  Json?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  options SurveyFieldOption[]
+
+  @@unique([surveyId, key])
+  @@index([surveyId, sortOrder])
+}
+
+model SurveyFieldOption {
+  id        Int         @id @default(autoincrement())
+  fieldId   Int
+  field     SurveyField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  label     String
+  value     String
+  sortOrder Int
+
+  @@unique([fieldId, value])
+  @@index([fieldId, sortOrder])
+}
