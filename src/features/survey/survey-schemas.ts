@@ -58,3 +58,32 @@ export const surveyTitleSchema = z
   .trim()
   .min(1, "Enter a title")
   .max(150, "Use 150 characters or fewer");
+
+function optionalText(maxLength: number) {
+  return z
+    .string()
+    .trim()
+    .max(maxLength, `Use ${maxLength} characters or fewer`)
+    .transform((value) => (value === "" ? null : value));
+}
+
+/** Survey-level texts an admin edits in the settings tab. */
+export const surveySettingsSchema = z.object({
+  title: surveyTitleSchema,
+  introText: z.string().trim().max(2000, "Use 2000 characters or fewer"),
+  deadlineText: optionalText(300),
+  contactName: optionalText(100),
+  contactEmail: z
+    .string()
+    .trim()
+    .max(200, "Use 200 characters or fewer")
+    .refine(
+      (value) => value === "" || z.email().safeParse(value).success,
+      "Enter a valid email address",
+    )
+    .transform((value) => (value === "" ? null : value)),
+  closingMessage: z.string().trim().max(2000, "Use 2000 characters or fewer"),
+  termsText: z.string().trim().max(5000, "Use 5000 characters or fewer"),
+});
+
+export type SurveySettingsInput = z.input<typeof surveySettingsSchema>;
