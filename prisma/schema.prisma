@@ -73,7 +73,8 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  fields SurveyField[]
+  fields   SurveyField[]
+  versions SurveyVersion[]
 
   @@index([status])
 }
@@ -113,4 +114,20 @@ model SurveyFieldOption {
 
   @@unique([fieldId, value])
   @@index([fieldId, sortOrder])
+}
+
+// An immutable copy of a survey at the moment it was published. The public
+// form and stored responses read from a version, so editing the survey later
+// never changes what respondents saw or what their answers mean.
+model SurveyVersion {
+  id          Int      @id @default(autoincrement())
+  surveyId    Int
+  survey      Survey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  version     Int
+  // Texts, card mapping, fields and options. Validated with Zod in the app.
+  definition  Json
+  publishedAt DateTime @default(now())
+
+  @@unique([surveyId, version])
+  @@index([surveyId])
 }
