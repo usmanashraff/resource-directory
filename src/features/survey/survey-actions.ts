@@ -6,6 +6,12 @@ import { getActiveAdmin } from "@/lib/admin-auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
+import {
+  buildCardMapping,
+  cardSlots,
+  emptySlotValues,
+  removeKeyFromMapping,
+} from "./card-mapping";
 import { makeUnique, toFieldKey, toOptionValue } from "./survey-utils";
 import {
   surveyFieldInputSchema,
@@ -304,12 +310,22 @@ export async function deleteFieldAction(
   const surveyId = await prisma.$transaction(async (tx) => {
     const field = await tx.surveyField.findUnique({
       where: { id: id.data },
-      select: { surveyId: true },
+      select: {
+        surveyId: true,
+        key: true,
+        survey: { select: { cardMapping: true } },
+      },
     });
 
     if (!field) return null;
 
     await tx.surveyField.delete({ where: { id: id.data } });
+    await tx.survey.update({
+      where: { id: field.surveyId },
+      data: {
+        cardMapping: removeKeyFromMapping(field.survey.cardMapping, field.key),
+      },
+    });
 
     const remaining = await tx.surveyField.findMany({
       where: { surveyId: field.surveyId },
@@ -370,5 +386,51 @@ export async function moveFieldAction(
   if (surveyId === null) return fail("Field not found");
 
   revalidatePath(`/admin/surveys/${surveyId}`);
+  return ok(null);
+}
+
+const cardSlotValuesSchema = z.record(
+  z.string(),
+  z.array(z.string().max(64)).max(20),
+);
+
+export async function updateCardMappingAction(
+  surveyId: unknown,
+  input: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = surveyIdSchema.safeParse(surveyId);
+
+  if (!id.success) return fail("Survey not found");
+
+  const parsedInput = cardSlotValuesSchema.safeParse(input);
+
+  if (!parsedInput.success) return fail("The card mapping is not valid");
+
+  const fields = await prisma.surveyField.findMany({
+    where: { surveyId: id.data },
+    select: { key: true, type: true },
+  });
+  const values = emptySlotValues();
+
+  for (const slot of cardSlots) {
+    values[slot.id] = parsedInput.data[slot.id] ?? [];
+  }
+
+  const built = buildCardMapping(values, fields);
+
+  if (!built.ok) return fail("Check the highlighted fields", built.errors);
+
+  try {
+    await prisma.survey.update({
+      where: { id: id.data },
+      data: { cardMapping: built.mapping },
+    });
+  } catch {
+    return fail("Survey not found");
+  }
+
+  revalidatePath(`/admin/surveys/${id.data}`);
   return ok(null);
 }
