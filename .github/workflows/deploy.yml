@@ -1,0 +1,47 @@
+name: Deploy
+
+# Pushing to `dev` deploys the Development environment on Railway and pushing
+# to `test` deploys the Test environment. Database migrations run on Railway
+# itself, as the service's pre-deploy command (`npx prisma migrate deploy`),
+# so no database address or password is ever stored in GitHub.
+on:
+  push:
+    branches:
+      - dev
+      - test
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Railway
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Each GitHub environment holds its own RAILWAY_TOKEN secret and
+    # RAILWAY_SERVICE variable, so the two deploys can never be mixed up.
+    environment: ${{ github.ref_name == 'test' && 'test' || 'development' }}
+    # Never run two deploys of the same environment at once.
+    concurrency:
+      group: deploy-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the Railway CLI
+        run: npm install --global @railway/cli
+
+      # --ci streams the build logs and fails this job if the deploy fails.
+      - name: Deploy
+        run: railway up --ci --service "${{ vars.RAILWAY_SERVICE }}"

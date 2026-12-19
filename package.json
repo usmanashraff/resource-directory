@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "format:check": "prettier --check .",
+    "postinstall": "prisma generate",
     "prepare": "husky"
   },
   "dependencies": {
