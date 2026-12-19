@@ -5,12 +5,33 @@ import { z } from "zod";
 import { getActiveAdmin } from "@/lib/admin-auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
-import { surveySettingsSchema, surveyTitleSchema } from "./survey-schemas";
+import { Prisma } from "@/generated/prisma/client";
+import { makeUnique, toFieldKey, toOptionValue } from "./survey-utils";
+import {
+  surveyFieldInputSchema,
+  surveySettingsSchema,
+  surveyTitleSchema,
+} from "./survey-schemas";
 
 const surveyIdSchema = z.number().int().positive();
 const createSurveyInputSchema = z.object({ title: surveyTitleSchema });
 
 const notSignedIn = "Your session has expired. Sign in again.";
+
+/** Option rows to store, with a unique value for each option. */
+function toOptionRows(options: { label: string; value?: string }[]) {
+  const taken = new Set<string>();
+
+  return options.map((option, index) => {
+    const value = makeUnique(
+      option.value || toOptionValue(option.label) || `option${index + 1}`,
+      taken,
+    );
+
+    taken.add(value);
+    return { label: option.label, value, sortOrder: index };
+  });
+}
 
 export async function createSurveyAction(
   input: unknown,
@@ -142,5 +163,212 @@ export async function updateSurveySettingsAction(
 
   revalidatePath("/admin/surveys");
   revalidatePath(`/admin/surveys/${id.data}`);
+  return ok(null);
+}
+
+const fieldIdSchema = z.number().int().positive();
+
+function collectFieldErrors(error: z.ZodError) {
+  const fieldErrors: Record<string, string> = {};
+
+  for (const issue of error.issues) {
+    const key = issue.path.join(".");
+
+    if (key && !fieldErrors[key]) fieldErrors[key] = issue.message;
+  }
+
+  return fieldErrors;
+}
+
+/** Give every field of a survey a sort order of 0, 1, 2... in the given order. */
+async function saveFieldOrder(
+  tx: Pick<typeof prisma, "surveyField">,
+  orderedIds: number[],
+) {
+  for (const [index, fieldId] of orderedIds.entries()) {
+    await tx.surveyField.update({
+      where: { id: fieldId },
+      data: { sortOrder: index },
+    });
+  }
+}
+
+export async function createFieldAction(
+  surveyId: unknown,
+  input: unknown,
+): Promise<ActionResult<{ id: number }>> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = surveyIdSchema.safeParse(surveyId);
+
+  if (!id.success) return fail("Survey not found");
+
+  const parsed = surveyFieldInputSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return fail(
+      "Check the highlighted fields",
+      collectFieldErrors(parsed.error),
+    );
+  }
+
+  const { options, ...data } = parsed.data;
+
+  const created = await prisma.$transaction(async (tx) => {
+    const existing = await tx.surveyField.findMany({
+      where: { surveyId: id.data },
+      select: { key: true, sortOrder: true },
+    });
+
+    const key = makeUnique(
+      toFieldKey(data.label),
+      new Set(existing.map((field) => field.key)),
+    );
+    const sortOrder =
+      existing.reduce((max, field) => Math.max(max, field.sortOrder), -1) + 1;
+
+    return tx.surveyField.create({
+      data: {
+        ...data,
+        validation: data.validation ?? undefined,
+        key,
+        surveyId: id.data,
+        sortOrder,
+        options: { create: toOptionRows(options) },
+      },
+      select: { id: true },
+    });
+  });
+
+  revalidatePath(`/admin/surveys/${id.data}`);
+  return ok({ id: created.id });
+}
+
+export async function updateFieldAction(
+  fieldId: unknown,
+  input: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = fieldIdSchema.safeParse(fieldId);
+
+  if (!id.success) return fail("Field not found");
+
+  const parsed = surveyFieldInputSchema.safeParse(input);
+
+  if (!parsed.success) {
+    return fail(
+      "Check the highlighted fields",
+      collectFieldErrors(parsed.error),
+    );
+  }
+
+  const { options, ...data } = parsed.data;
+
+  const surveyId = await prisma.$transaction(async (tx) => {
+    const field = await tx.surveyField.findUnique({
+      where: { id: id.data },
+      select: { surveyId: true },
+    });
+
+    if (!field) return null;
+
+    await tx.surveyFieldOption.deleteMany({ where: { fieldId: id.data } });
+    await tx.surveyField.update({
+      where: { id: id.data },
+      data: {
+        ...data,
+        validation: data.validation ?? Prisma.DbNull,
+        options: { create: toOptionRows(options) },
+      },
+    });
+
+    return field.surveyId;
+  });
+
+  if (surveyId === null) return fail("Field not found");
+
+  revalidatePath(`/admin/surveys/${surveyId}`);
+  return ok(null);
+}
+
+export async function deleteFieldAction(
+  fieldId: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = fieldIdSchema.safeParse(fieldId);
+
+  if (!id.success) return fail("Field not found");
+
+  const surveyId = await prisma.$transaction(async (tx) => {
+    const field = await tx.surveyField.findUnique({
+      where: { id: id.data },
+      select: { surveyId: true },
+    });
+
+    if (!field) return null;
+
+    await tx.surveyField.delete({ where: { id: id.data } });
+
+    const remaining = await tx.surveyField.findMany({
+      where: { surveyId: field.surveyId },
+      orderBy: { sortOrder: "asc" },
+      select: { id: true },
+    });
+
+    await saveFieldOrder(
+      tx,
+      remaining.map((item) => item.id),
+    );
+
+    return field.surveyId;
+  });
+
+  if (surveyId === null) return fail("Field not found");
+
+  revalidatePath(`/admin/surveys/${surveyId}`);
+  return ok(null);
+}
+
+export async function moveFieldAction(
+  fieldId: unknown,
+  direction: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = fieldIdSchema.safeParse(fieldId);
+  const step = z.enum(["up", "down"]).safeParse(direction);
+
+  if (!id.success || !step.success) return fail("Field not found");
+
+  const surveyId = await prisma.$transaction(async (tx) => {
+    const field = await tx.surveyField.findUnique({
+      where: { id: id.data },
+      select: { surveyId: true },
+    });
+
+    if (!field) return null;
+
+    const ordered = await tx.surveyField.findMany({
+      where: { surveyId: field.surveyId },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: { id: true },
+    });
+    const ids = ordered.map((item) => item.id);
+    const from = ids.indexOf(id.data);
+    const to = step.data === "up" ? from - 1 : from + 1;
+
+    if (to >= 0 && to < ids.length) {
+      [ids[from], ids[to]] = [ids[to], ids[from]];
+      await saveFieldOrder(tx, ids);
+    }
+
+    return field.surveyId;
+  });
+
+  if (surveyId === null) return fail("Field not found");
+
+  revalidatePath(`/admin/surveys/${surveyId}`);
   return ok(null);
 }

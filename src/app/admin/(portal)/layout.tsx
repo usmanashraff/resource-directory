@@ -55,7 +55,7 @@ export default function AdminPortalLayout({
             <AdminGate>{children}</AdminGate>
           </Suspense>
         </main>
-        <Toaster />
+        <Toaster position="top-center" />
       </div>
     </div>
   );
