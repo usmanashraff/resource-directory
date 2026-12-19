@@ -44,3 +44,9 @@ next-env.d.ts
 
 AGENTS.md
 Technical Assessment - EEEE.pdf
+
+/src/generated/prisma
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
