@@ -71,18 +71,15 @@ function assertDefinitionIsConsistent(cardMapping: CardMapping) {
 }
 
 /**
- * Creates the default survey from Appendix A. If a survey with this title
- * already exists it is left untouched, so seeding again never overwrites
- * edits made by an admin.
+ * Creates the default survey from Appendix A, but only when no survey exists
+ * yet. Seeding again therefore never overwrites edits or creates a copy, even
+ * if an admin has renamed or replaced the default survey.
  */
 export async function seedDefaultSurvey(prisma: PrismaClient) {
-  const existing = await prisma.survey.findFirst({
-    where: { title: defaultSurveyTitle },
-    select: { id: true },
-  });
+  const surveyCount = await prisma.survey.count();
 
-  if (existing) {
-    console.info("Default survey already exists; leaving it untouched.");
+  if (surveyCount > 0) {
+    console.info("A survey already exists; leaving surveys untouched.");
     return;
   }
 
