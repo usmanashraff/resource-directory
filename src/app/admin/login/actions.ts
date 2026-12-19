@@ -1,8 +1,8 @@
 "use server";
 
-import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { signIn } from "@/auth";
+import { getClientIp } from "@/lib/client-ip";
 import { clearRateLimit, rateLimit } from "@/lib/rate-limit";
 
 export type LoginState = { error: string | null };
@@ -23,13 +23,6 @@ function getSafeRedirect(value: FormDataEntryValue | null) {
   }
 
   return "/admin";
-}
-
-async function getClientIp() {
-  const requestHeaders = await headers();
-  const forwarded = requestHeaders.get("x-forwarded-for");
-
-  return forwarded?.split(",")[0]?.trim() || "unknown";
 }
 
 export async function loginAction(
