@@ -52,3 +52,9 @@ export const cardMappingSchema = z
   .strict();
 
 export type CardMapping = z.infer<typeof cardMappingSchema>;
+
+export const surveyTitleSchema = z
+  .string()
+  .trim()
+  .min(1, "Enter a title")
+  .max(150, "Use 150 characters or fewer");
