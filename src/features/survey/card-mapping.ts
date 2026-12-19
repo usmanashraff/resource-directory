@@ -147,27 +147,45 @@ export function emptySlotValues(): CardSlotValues {
   ) as unknown as CardSlotValues;
 }
 
-/** Reads a stored mapping, ignoring anything that is not valid. */
-export function mappingToSlotValues(stored: unknown): CardSlotValues {
-  const parsed = cardMappingSchema.partial().safeParse(stored);
-  const mapping: Partial<CardMapping> = parsed.success ? parsed.data : {};
-  const values = emptySlotValues();
-  const one = (key: string | undefined) => (key ? [key] : []);
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
 
-  values.title = mapping.title ?? [];
-  values.category = one(mapping.category);
-  values.address = mapping.address ?? [];
-  values.image = one(mapping.image);
-  values.description = mapping.description ?? [];
-  values.phone = one(mapping.phone);
-  values.website = one(mapping.website);
-  values.hoursStartDay = one(mapping.hours?.startDay);
-  values.hoursEndDay = one(mapping.hours?.endDay);
-  values.hoursStartTime = one(mapping.hours?.startTime);
-  values.hoursEndTime = one(mapping.hours?.endTime);
-  values.timeZone = one(mapping.timeZone);
-  values.ageRange = one(mapping.ageRange);
-  values.waitTime = one(mapping.waitTime);
+function readKeys(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function readKey(value: unknown): string[] {
+  return typeof value === "string" && value !== "" ? [value] : [];
+}
+
+/**
+ * Reads a stored mapping for the editor. A draft survey can have an empty or
+ * incomplete mapping, so anything missing or malformed is simply left out.
+ */
+export function mappingToSlotValues(stored: unknown): CardSlotValues {
+  const mapping = asRecord(stored);
+  const hours = asRecord(mapping.hours);
+  const values = emptySlotValues();
+
+  values.title = readKeys(mapping.title);
+  values.category = readKey(mapping.category);
+  values.address = readKeys(mapping.address);
+  values.image = readKey(mapping.image);
+  values.description = readKeys(mapping.description);
+  values.phone = readKey(mapping.phone);
+  values.website = readKey(mapping.website);
+  values.hoursStartDay = readKey(hours.startDay);
+  values.hoursEndDay = readKey(hours.endDay);
+  values.hoursStartTime = readKey(hours.startTime);
+  values.hoursEndTime = readKey(hours.endTime);
+  values.timeZone = readKey(mapping.timeZone);
+  values.ageRange = readKey(mapping.ageRange);
+  values.waitTime = readKey(mapping.waitTime);
 
   return values;
 }
