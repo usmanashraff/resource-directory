@@ -19,3 +19,20 @@ export async function listSurveys() {
     },
   });
 }
+
+export type SurveyForEditor = NonNullable<
+  Awaited<ReturnType<typeof getSurveyForEditor>>
+>;
+
+/** One survey with its fields and options in display order, or null. */
+export async function getSurveyForEditor(id: number) {
+  return prisma.survey.findUnique({
+    where: { id },
+    include: {
+      fields: {
+        orderBy: { sortOrder: "asc" },
+        include: { options: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  });
+}

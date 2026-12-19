@@ -5,7 +5,7 @@ import { z } from "zod";
 import { getActiveAdmin } from "@/lib/admin-auth";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { prisma } from "@/lib/prisma";
-import { surveyTitleSchema } from "./survey-schemas";
+import { surveySettingsSchema, surveyTitleSchema } from "./survey-schemas";
 
 const surveyIdSchema = z.number().int().positive();
 const createSurveyInputSchema = z.object({ title: surveyTitleSchema });
@@ -107,5 +107,40 @@ export async function deleteSurveyAction(
   if (count === 0) return fail("Survey not found");
 
   revalidatePath("/admin/surveys");
+  return ok(null);
+}
+
+export async function updateSurveySettingsAction(
+  surveyId: unknown,
+  input: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = surveyIdSchema.safeParse(surveyId);
+
+  if (!id.success) return fail("Survey not found");
+
+  const parsed = surveySettingsSchema.safeParse(input);
+
+  if (!parsed.success) {
+    const fieldErrors: Record<string, string> = {};
+
+    for (const issue of parsed.error.issues) {
+      const key = String(issue.path[0] ?? "");
+
+      if (key && !fieldErrors[key]) fieldErrors[key] = issue.message;
+    }
+
+    return fail("Check the highlighted fields", fieldErrors);
+  }
+
+  try {
+    await prisma.survey.update({ where: { id: id.data }, data: parsed.data });
+  } catch {
+    return fail("Survey not found");
+  }
+
+  revalidatePath("/admin/surveys");
+  revalidatePath(`/admin/surveys/${id.data}`);
   return ok(null);
 }
