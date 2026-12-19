@@ -6,9 +6,12 @@ import { mappingToSlotValues } from "@/features/survey/card-mapping";
 import { SurveyCardMappingForm } from "./survey-card-mapping-form";
 import { SurveyFieldsPanel } from "./survey-fields-panel";
 import { SurveyPreview } from "./survey-preview";
+import { SurveyPublishPanel, type PublishInfo } from "./survey-publish-panel";
 import { SurveySettingsForm } from "./survey-settings-form";
 
-export function SurveyEditor({ survey }: { survey: SurveyForEditor }) {
+type SurveyEditorProps = { survey: SurveyForEditor; publishInfo: PublishInfo };
+
+export function SurveyEditor({ survey, publishInfo }: SurveyEditorProps) {
   const editableFields = survey.fields.map((field) => ({
     id: field.id,
     key: field.key,
@@ -30,6 +33,7 @@ export function SurveyEditor({ survey }: { survey: SurveyForEditor }) {
         <TabsTrigger value="fields">Fields</TabsTrigger>
         <TabsTrigger value="card">Card</TabsTrigger>
         <TabsTrigger value="preview">Preview</TabsTrigger>
+        <TabsTrigger value="publish">Publish</TabsTrigger>
       </TabsList>
 
       <TabsContent value="settings" className="pt-4">
@@ -63,6 +67,14 @@ export function SurveyEditor({ survey }: { survey: SurveyForEditor }) {
 
       <TabsContent value="preview" className="pt-4">
         <SurveyPreview survey={survey} fields={editableFields} />
+      </TabsContent>
+
+      <TabsContent value="publish" className="pt-4">
+        <SurveyPublishPanel
+          surveyId={survey.id}
+          status={survey.status}
+          info={publishInfo}
+        />
       </TabsContent>
     </Tabs>
   );

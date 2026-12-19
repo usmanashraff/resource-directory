@@ -12,6 +12,7 @@ import {
   emptySlotValues,
   removeKeyFromMapping,
 } from "./card-mapping";
+import { buildSurveyDefinition, canonicalJson } from "./survey-definition";
 import { makeUnique, toFieldKey, toOptionValue } from "./survey-utils";
 import {
   surveyFieldInputSchema,
@@ -431,6 +432,105 @@ export async function updateCardMappingAction(
     return fail("Survey not found");
   }
 
+  revalidatePath(`/admin/surveys/${id.data}`);
+  return ok(null);
+}
+
+export async function publishSurveyAction(
+  surveyId: unknown,
+): Promise<ActionResult<{ version: number }>> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = surveyIdSchema.safeParse(surveyId);
+
+  if (!id.success) return fail("Survey not found");
+
+  const survey = await prisma.survey.findUnique({
+    where: { id: id.data },
+    include: {
+      fields: {
+        orderBy: { sortOrder: "asc" },
+        include: { options: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  });
+
+  if (!survey) return fail("Survey not found");
+
+  const built = buildSurveyDefinition(survey);
+
+  if (!built.ok) {
+    return fail(
+      "Fix these issues before publishing",
+      undefined,
+      built.problems,
+    );
+  }
+
+  try {
+    const version = await prisma.$transaction(async (tx) => {
+      const latest = await tx.surveyVersion.findFirst({
+        where: { surveyId: id.data },
+        orderBy: { version: "desc" },
+        select: { version: true, definition: true },
+      });
+
+      // Nothing changed since the last version: reuse it instead of adding a
+      // copy. This also covers publishing again after an unpublish.
+      if (
+        latest &&
+        canonicalJson(latest.definition) === canonicalJson(built.definition)
+      ) {
+        await tx.survey.update({
+          where: { id: id.data },
+          data: { status: "PUBLISHED" },
+        });
+
+        return latest.version;
+      }
+
+      const next = (latest?.version ?? 0) + 1;
+
+      await tx.surveyVersion.create({
+        data: {
+          surveyId: id.data,
+          version: next,
+          definition: built.definition,
+        },
+      });
+      await tx.survey.update({
+        where: { id: id.data },
+        data: { status: "PUBLISHED" },
+      });
+
+      return next;
+    });
+
+    revalidatePath("/admin/surveys");
+    revalidatePath(`/admin/surveys/${id.data}`);
+    return ok({ version });
+  } catch {
+    return fail("Publishing failed. Try again.");
+  }
+}
+
+export async function unpublishSurveyAction(
+  surveyId: unknown,
+): Promise<ActionResult> {
+  if (!(await getActiveAdmin())) return fail(notSignedIn);
+
+  const id = surveyIdSchema.safeParse(surveyId);
+
+  if (!id.success) return fail("Survey not found");
+
+  const { count } = await prisma.survey.updateMany({
+    where: { id: id.data, status: "PUBLISHED" },
+    data: { status: "UNPUBLISHED" },
+  });
+
+  if (count === 0) return fail("This survey is not published");
+
+  revalidatePath("/admin/surveys");
   revalidatePath(`/admin/surveys/${id.data}`);
   return ok(null);
 }
