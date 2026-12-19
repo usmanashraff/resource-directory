@@ -40,6 +40,12 @@ enum SurveyStatus {
   UNPUBLISHED
 }
 
+enum ResponseStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum SurveyFieldType {
   SHORT_TEXT
   LONG_TEXT
@@ -73,8 +79,9 @@ model Survey {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  fields   SurveyField[]
-  versions SurveyVersion[]
+  fields    SurveyField[]
+  versions  SurveyVersion[]
+  responses SurveyResponse[]
 
   @@index([status])
 }
@@ -128,6 +135,28 @@ model SurveyVersion {
   definition  Json
   publishedAt DateTime @default(now())
 
+  responses SurveyResponse[]
+
   @@unique([surveyId, version])
   @@index([surveyId])
+}
+
+model SurveyResponse {
+  id          Int            @id @default(autoincrement())
+  surveyId    Int
+  survey      Survey         @relation(fields: [surveyId], references: [id], onDelete: Restrict)
+  // The exact version the respondent saw, so later edits never change it.
+  versionId   Int
+  version     SurveyVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  // Field key to answer. Validated with Zod against the version definition.
+  answers     Json
+  // Stored name of the uploaded image, if any. See the storage module.
+  imagePath   String?
+  status      ResponseStatus @default(PENDING)
+  // Hash of the sender address, used to spot spam without storing the address.
+  senderHash  String
+  submittedAt DateTime       @default(now())
+
+  @@index([surveyId, status])
+  @@index([versionId])
 }
