@@ -130,6 +130,18 @@ export async function deleteSurveyAction(
 
   if (!id.success) return fail("Survey not found");
 
+  // Responses are kept for the people who gave them, so a survey with
+  // responses cannot be deleted.
+  const responses = await prisma.surveyResponse.count({
+    where: { surveyId: id.data },
+  });
+
+  if (responses > 0) {
+    return fail(
+      "This survey has responses and cannot be deleted. Unpublish it instead.",
+    );
+  }
+
   const { count } = await prisma.survey.deleteMany({ where: { id: id.data } });
 
   if (count === 0) return fail("Survey not found");
