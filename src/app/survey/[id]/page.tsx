@@ -35,11 +35,14 @@ async function SurveyContent({ params }: SurveyPageProps) {
   return (
     <PublicSurveyForm
       survey={{
+        id: published.surveyId,
+        versionId: published.versionId,
         title: definition.title,
         introText: definition.introText,
         deadlineText: definition.deadlineText,
         contactName: definition.contactName,
         contactEmail: definition.contactEmail,
+        closingMessage: definition.closingMessage,
         termsText: definition.termsText,
       }}
       fields={definition.fields}

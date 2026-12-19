@@ -1,11 +1,19 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+  type FormEvent,
+} from "react";
 import type {
   AnswerValue,
   AnswerValues,
   SurveyRenderField,
 } from "@/features/survey/survey-answers";
+import { submitSurveyAction } from "@/features/survey/survey-response-actions";
+import { honeypotName } from "@/features/survey/survey-spam";
 import {
   toSubmittedValues,
   validateSubmission,
@@ -16,15 +24,21 @@ import { SurveyHeader } from "./survey-header";
 
 type PublicSurveyFormProps = {
   survey: {
+    id: number;
+    versionId: number;
     title: string;
     introText: string;
     deadlineText: string | null;
     contactName: string | null;
     contactEmail: string | null;
+    closingMessage: string;
     termsText: string;
   };
   fields: SurveyRenderField[];
 };
+
+const defaultThanks =
+  "Your response has been received. It will be reviewed before it appears in the directory.";
 
 /** Moves focus to the first control of a field, so the error is announced. */
 function focusField(key: string) {
@@ -46,38 +60,94 @@ function focusField(key: string) {
 export function PublicSurveyForm({ survey, fields }: PublicSurveyFormProps) {
   const [values, setValues] = useState<AnswerValues>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitted, setSubmitted] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const thanksRef = useRef<HTMLHeadingElement>(null);
   const errorCount = Object.keys(errors).length;
+
+  useEffect(() => {
+    // Move to the thank-you message so screen readers announce it.
+    if (submitted) thanksRef.current?.focus();
+  }, [submitted]);
 
   function handleChange(key: string, value: AnswerValue) {
     setValues((current) => ({ ...current, [key]: value }));
-    // The message goes away as soon as the respondent corrects the field.
+    // The message goes away as soon as the respondent corrects the field. The
+    // text typed for "Other" belongs to the field it extends.
+    const fieldKey = key.replace(/__other$/, "");
+
     setErrors((current) => {
-      if (!(key in current)) return current;
+      if (!(fieldKey in current)) return current;
 
       const next = { ...current };
 
-      delete next[key];
+      delete next[fieldKey];
 
       return next;
     });
   }
 
+  function showErrors(found: Record<string, string>) {
+    setErrors(found);
+
+    const firstInvalid = fields.find((field) => field.key in found);
+
+    if (firstInvalid) focusField(firstInvalid.key);
+  }
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSubmitError(null);
 
     const result = validateSubmission(fields, toSubmittedValues(values));
 
     if (!result.ok) {
-      setErrors(result.errors);
-
-      const firstInvalid = fields.find((field) => field.key in result.errors);
-
-      if (firstInvalid) focusField(firstInvalid.key);
+      showErrors(result.errors);
 
       return;
     }
 
     setErrors({});
+
+    const data = new FormData();
+    const trap = event.currentTarget.elements.namedItem(honeypotName);
+
+    data.set("surveyId", String(survey.id));
+    data.set("versionId", String(survey.versionId));
+    data.set("answers", JSON.stringify(result.answers));
+    data.set(honeypotName, trap instanceof HTMLInputElement ? trap.value : "");
+
+    startTransition(async () => {
+      const response = await submitSurveyAction(data);
+
+      if (response.ok) {
+        setSubmitted(true);
+
+        return;
+      }
+
+      if (response.fieldErrors) showErrors(response.fieldErrors);
+
+      setSubmitError(response.error);
+    });
+  }
+
+  if (submitted) {
+    return (
+      <div role="status" className="space-y-3 py-8 text-center">
+        <h1
+          ref={thanksRef}
+          tabIndex={-1}
+          className="text-2xl font-semibold outline-none"
+        >
+          Thank you
+        </h1>
+        <p className="whitespace-pre-line">
+          {survey.closingMessage || defaultThanks}
+        </p>
+      </div>
+    );
   }
 
   return (
@@ -98,6 +168,20 @@ export function PublicSurveyForm({ survey, fields }: PublicSurveyFormProps) {
         termsText={survey.termsText}
       />
 
+      {/* Hidden from people. Only automated senders fill it in. */}
+      <div aria-hidden="true" className="sr-only">
+        <label>
+          Leave this field blank
+          <input
+            name={honeypotName}
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            defaultValue=""
+          />
+        </label>
+      </div>
+
       {errorCount > 0 ? (
         <p role="alert" className="text-sm font-medium text-destructive">
           {errorCount === 1
@@ -106,8 +190,19 @@ export function PublicSurveyForm({ survey, fields }: PublicSurveyFormProps) {
         </p>
       ) : null}
 
-      <Button type="submit" size="lg" className="w-full sm:w-auto">
-        Submit
+      {submitError && errorCount === 0 ? (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {submitError}
+        </p>
+      ) : null}
+
+      <Button
+        type="submit"
+        size="lg"
+        disabled={isPending}
+        className="w-full sm:w-auto"
+      >
+        {isPending ? "Submitting…" : "Submit"}
       </Button>
     </form>
   );
