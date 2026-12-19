@@ -56,7 +56,10 @@ export function SurveyRowActions({ surveyId, title }: SurveyRowActionsProps) {
 
   return (
     <div className="flex flex-wrap gap-2">
-      <Button render={<Link href={`/admin/surveys/${surveyId}`} />}>
+      <Button
+        nativeButton={false}
+        render={<Link href={`/admin/surveys/${surveyId}`} />}
+      >
         <Pencil aria-hidden="true" />
         Edit
       </Button>
