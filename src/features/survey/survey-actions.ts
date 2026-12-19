@@ -475,12 +475,17 @@ export async function publishSurveyAction(
         select: { version: true, definition: true },
       });
 
-      // Nothing changed since the last version: keep it instead of adding a copy.
+      // Nothing changed since the last version: reuse it instead of adding a
+      // copy. This also covers publishing again after an unpublish.
       if (
         latest &&
-        survey.status === "PUBLISHED" &&
         canonicalJson(latest.definition) === canonicalJson(built.definition)
       ) {
+        await tx.survey.update({
+          where: { id: id.data },
+          data: { status: "PUBLISHED" },
+        });
+
         return latest.version;
       }
 
