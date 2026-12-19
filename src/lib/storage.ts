@@ -20,13 +20,16 @@ export const storedNamePattern =
 
 function getUploadDir() {
   // On Railway this is a mounted volume, so files survive a redeploy.
-  return path.resolve(process.env.UPLOAD_DIR ?? "./uploads");
+  // The folder is only known at runtime, so keep the bundler from tracing it.
+  return path.resolve(
+    /* turbopackIgnore: true */ process.env.UPLOAD_DIR ?? "./uploads",
+  );
 }
 
 function getFilePath(name: string) {
   if (!storedNamePattern.test(name)) throw new Error("Invalid file name");
 
-  return path.join(getUploadDir(), name);
+  return path.join(/* turbopackIgnore: true */ getUploadDir(), name);
 }
 
 export const storage: FileStorage = {
