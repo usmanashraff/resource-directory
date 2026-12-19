@@ -5,6 +5,7 @@ import {
   fieldValidationSchema,
   type CardMapping,
 } from "../src/features/survey/survey-schemas";
+import { buildSurveyDefinition } from "../src/features/survey/survey-definition";
 import {
   defaultCardMapping,
   defaultSurveyFields,
@@ -71,6 +72,38 @@ function assertDefinitionIsConsistent(cardMapping: CardMapping) {
 }
 
 /**
+ * A published survey is read from its latest version, so give every published
+ * survey without one a first version. Safe to repeat.
+ */
+async function publishMissingVersions(prisma: PrismaClient) {
+  const surveys = await prisma.survey.findMany({
+    where: { status: "PUBLISHED", versions: { none: {} } },
+    include: {
+      fields: {
+        orderBy: { sortOrder: "asc" },
+        include: { options: { orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  });
+
+  for (const survey of surveys) {
+    const built = buildSurveyDefinition(survey);
+
+    if (!built.ok) {
+      console.warn(
+        `Survey "${survey.title}" has no version: ${built.problems.join(" ")}`,
+      );
+      continue;
+    }
+
+    await prisma.surveyVersion.create({
+      data: { surveyId: survey.id, version: 1, definition: built.definition },
+    });
+    console.info(`Created version 1 of "${survey.title}".`);
+  }
+}
+
+/**
  * Creates the default survey from Appendix A, but only when no survey exists
  * yet. Seeding again therefore never overwrites edits or creates a copy, even
  * if an admin has renamed or replaced the default survey.
@@ -80,6 +113,7 @@ export async function seedDefaultSurvey(prisma: PrismaClient) {
 
   if (surveyCount > 0) {
     console.info("A survey already exists; leaving surveys untouched.");
+    await publishMissingVersions(prisma);
     return;
   }
 
@@ -120,4 +154,6 @@ export async function seedDefaultSurvey(prisma: PrismaClient) {
   console.info(
     `Default survey created with ${defaultSurveyFields.length} fields.`,
   );
+
+  await publishMissingVersions(prisma);
 }
