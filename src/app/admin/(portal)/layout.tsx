@@ -5,6 +5,7 @@ import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 import { AdminNav } from "@/components/admin/admin-nav";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toaster } from "@/components/ui/sonner";
 
 export default function AdminPortalLayout({
   children,
@@ -49,6 +50,7 @@ export default function AdminPortalLayout({
             <AdminGate>{children}</AdminGate>
           </Suspense>
         </main>
+        <Toaster />
       </div>
     </div>
   );
