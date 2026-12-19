@@ -1,6 +1,7 @@
 import { hash } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../src/lib/prisma";
+import { seedDefaultSurvey } from "./seed-survey";
 
 const seedAdminSchema = z.object({
   SEED_ADMIN_EMAIL: z.string().trim().email().max(254),
@@ -40,6 +41,8 @@ async function main() {
   });
 
   console.info("Initial admin seed completed.");
+
+  await seedDefaultSurvey(prisma);
 }
 
 main()
