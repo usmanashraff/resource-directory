@@ -2,6 +2,8 @@
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { SurveyForEditor } from "@/features/survey/survey-queries";
+import { mappingToSlotValues } from "@/features/survey/card-mapping";
+import { SurveyCardMappingForm } from "./survey-card-mapping-form";
 import { SurveyFieldsPanel } from "./survey-fields-panel";
 import { SurveySettingsForm } from "./survey-settings-form";
 
@@ -11,6 +13,7 @@ export function SurveyEditor({ survey }: { survey: SurveyForEditor }) {
       <TabsList>
         <TabsTrigger value="settings">Settings</TabsTrigger>
         <TabsTrigger value="fields">Fields</TabsTrigger>
+        <TabsTrigger value="card">Card</TabsTrigger>
       </TabsList>
 
       <TabsContent value="settings" className="pt-4">
@@ -47,6 +50,16 @@ export function SurveyEditor({ survey }: { survey: SurveyForEditor }) {
               value,
             })),
           }))}
+        />
+      </TabsContent>
+
+      <TabsContent value="card" className="pt-4">
+        <SurveyCardMappingForm
+          surveyId={survey.id}
+          fields={survey.fields
+            .filter((field) => field.type !== "SECTION_HEADING")
+            .map(({ key, label, type }) => ({ key, label, type }))}
+          initialValues={mappingToSlotValues(survey.cardMapping)}
         />
       </TabsContent>
     </Tabs>
