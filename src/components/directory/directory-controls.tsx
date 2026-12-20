@@ -2,12 +2,14 @@
 
 import { useEffect, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { LayoutGrid, List, Search } from "lucide-react";
+import { LayoutGrid, List, LocateFixed, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useGeolocation } from "@/hooks/use-geolocation";
 import {
   buildDirectoryQuery,
   type DirectoryFilters,
+  type DirectoryNear,
   type DirectorySort,
   type DirectoryView,
 } from "@/features/directory/directory-filters";
@@ -60,6 +62,8 @@ export function DirectoryControls({
       router.push(`/${query}`, { scroll: false });
     });
   }
+
+  const geolocation = useGeolocation();
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -121,12 +125,20 @@ export function DirectoryControls({
 
         <select
           aria-label="Sort resources"
-          value={filters.sort ?? ""}
+          value={filters.location ? "distance" : (filters.sort ?? "")}
           onChange={(event) =>
-            go({ sort: (event.target.value || null) as DirectorySort | null })
+            go({
+              sort: (event.target.value || null) as DirectorySort | null,
+              location: null,
+            })
           }
           className={selectClass}
         >
+          {filters.location ? (
+            <option value="distance" disabled>
+              Distance from you
+            </option>
+          ) : null}
           <option value="">Daily mix</option>
           <option value="az">Name A to Z</option>
           <option value="za">Name Z to A</option>
@@ -152,6 +164,69 @@ export function DirectoryControls({
             List
           </Button>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={filters.location ? "default" : "outline"}
+            disabled={geolocation.status === "loading"}
+            onClick={() => {
+              geolocation.clearError();
+              geolocation.request((position) =>
+                go({ location: position, sort: null }),
+              );
+            }}
+          >
+            <LocateFixed aria-hidden="true" />
+            {geolocation.status === "loading"
+              ? "Finding you..."
+              : "My Location"}
+          </Button>
+
+          {filters.location ? (
+            <>
+              <div
+                role="group"
+                aria-label="Distance order"
+                className="flex gap-1"
+              >
+                {(["nearest", "farthest"] as DirectoryNear[]).map((near) => (
+                  <Button
+                    key={near}
+                    type="button"
+                    variant={filters.near === near ? "default" : "outline"}
+                    aria-pressed={filters.near === near}
+                    onClick={() => go({ near })}
+                  >
+                    {near === "nearest" ? "Nearest" : "Farthest"}
+                  </Button>
+                ))}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => go({ location: null })}
+              >
+                <X aria-hidden="true" />
+                Stop using my location
+              </Button>
+            </>
+          ) : null}
+        </div>
+
+        {geolocation.error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {geolocation.error}
+          </p>
+        ) : null}
+        {filters.location ? (
+          <p className="text-sm text-muted-foreground">
+            Sorted by distance from you. Places without a map position are not
+            listed while this is on.
+          </p>
+        ) : null}
       </div>
 
       {isFiltered ? (
