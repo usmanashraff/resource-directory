@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { Copy, Pencil, Trash2 } from "lucide-react";
+import { Copy, Inbox, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   deleteSurveyAction,
@@ -62,6 +62,14 @@ export function SurveyRowActions({ surveyId, title }: SurveyRowActionsProps) {
       >
         <Pencil aria-hidden="true" />
         Edit
+      </Button>
+      <Button
+        variant="outline"
+        nativeButton={false}
+        render={<Link href={`/admin/surveys/${surveyId}/responses`} />}
+      >
+        <Inbox aria-hidden="true" />
+        Responses
       </Button>
       <Button
         type="button"

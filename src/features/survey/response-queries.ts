@@ -94,3 +94,11 @@ export async function countResponsesByStatus(surveyId: number) {
 
   return counts;
 }
+
+/** The id and title of a survey, or null when there is no such survey. */
+export async function getSurveyTitle(surveyId: number) {
+  return prisma.survey.findUnique({
+    where: { id: surveyId },
+    select: { id: true, title: true },
+  });
+}
