@@ -1,10 +1,18 @@
 "use server";
 
 import { hash } from "bcryptjs";
+import { after } from "next/server";
 import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { getClientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
+import { sendMail } from "@/lib/mailer";
 import { rateLimit } from "@/lib/rate-limit";
+import {
+  buildNewAdminEmail,
+  createNewAdminNotifications,
+  type NewAdmin,
+  type Recipient,
+} from "@/features/notification/new-admin-notification";
 import { acceptInvitationSchema } from "./admin-schemas";
 import { hashInvitationToken } from "./invitation-token";
 import { tokenPattern } from "./invitation-queries";
@@ -57,6 +65,9 @@ export async function acceptInvitationAction(
   // Slow on purpose, so it happens before the transaction opens.
   const passwordHash = await hash(parsed.data.password, bcryptRounds);
 
+  let recipients: Recipient[] = [];
+  let newAdmin: NewAdmin | null = null;
+
   try {
     await prisma.$transaction(async (tx) => {
       const invitation = await tx.adminInvitation.findUnique({
@@ -84,7 +95,7 @@ export async function acceptInvitationAction(
 
       if (existing) throw new InvitationProblem("taken");
 
-      await tx.admin.create({
+      const created = await tx.admin.create({
         data: {
           email: invitation.email,
           name: parsed.data.name,
@@ -92,7 +103,15 @@ export async function acceptInvitationAction(
           role: invitation.role,
           status: "ACTIVE",
         },
+        select: { id: true },
       });
+
+      newAdmin = {
+        name: parsed.data.name,
+        email: invitation.email,
+        role: invitation.role,
+      };
+      recipients = await createNewAdminNotifications(tx, created.id, newAdmin);
     });
   } catch (error) {
     if (error instanceof InvitationProblem) {
@@ -104,6 +123,20 @@ export async function acceptInvitationAction(
     }
 
     throw error;
+  }
+
+  // Email the other admins once the response is on its way. A failure here
+  // changes nothing: the in-app notification is already saved.
+  const joined = newAdmin as NewAdmin | null;
+
+  if (joined) {
+    after(async () => {
+      await Promise.all(
+        recipients.map((recipient) =>
+          sendMail(buildNewAdminEmail(recipient.email, joined)),
+        ),
+      );
+    });
   }
 
   return ok(null);
