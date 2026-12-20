@@ -32,6 +32,8 @@ model Admin {
   status       AdminStatus @default(ACTIVE)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
+
+  reviewedResponses SurveyResponse[]
 }
 
 enum SurveyStatus {
@@ -142,21 +144,61 @@ model SurveyVersion {
 }
 
 model SurveyResponse {
-  id          Int            @id @default(autoincrement())
-  surveyId    Int
-  survey      Survey         @relation(fields: [surveyId], references: [id], onDelete: Restrict)
+  id           Int            @id @default(autoincrement())
+  surveyId     Int
+  survey       Survey         @relation(fields: [surveyId], references: [id], onDelete: Restrict)
   // The exact version the respondent saw, so later edits never change it.
-  versionId   Int
-  version     SurveyVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  versionId    Int
+  version      SurveyVersion  @relation(fields: [versionId], references: [id], onDelete: Restrict)
   // Field key to answer. Validated with Zod against the version definition.
-  answers     Json
+  answers      Json
   // Stored name of the uploaded image, if any. See the storage module.
-  imagePath   String?
-  status      ResponseStatus @default(PENDING)
+  imagePath    String?
+  status       ResponseStatus @default(PENDING)
   // Hash of the sender address, used to spot spam without storing the address.
-  senderHash  String
-  submittedAt DateTime       @default(now())
+  senderHash   String
+  submittedAt  DateTime       @default(now())
+  // Set once an admin approves or rejects the response.
+  reviewedById Int?
+  reviewedBy   Admin?         @relation(fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  reviewNote   String?
+  // Created when the response is approved.
+  resource     Resource?
 
   @@index([surveyId, status])
   @@index([versionId])
+}
+
+model Category {
+  id        Int        @id @default(autoincrement())
+  name      String     @unique
+  createdAt DateTime   @default(now())
+  resources Resource[]
+}
+
+model Resource {
+  id          Int            @id @default(autoincrement())
+  // The approved response this entry was made from. One response, one resource.
+  responseId  Int            @unique
+  response    SurveyResponse @relation(fields: [responseId], references: [id], onDelete: Restrict)
+  name        String
+  // Street, city, state and ZIP on one line, shown on the card.
+  address     String
+  phone       String?
+  website     String?
+  imagePath   String?
+  // Null when the address could not be found. Such a resource is left out of
+  // distance sorting and filtering only.
+  latitude    Float?
+  longitude   Float?
+  // The card text resolved from the answers when approved, with option
+  // labels in place of stored values. Validated with Zod in the application.
+  displayData Json
+  isActive    Boolean        @default(true)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  categories  Category[]
+
+  @@index([isActive])
 }
