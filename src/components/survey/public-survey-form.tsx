@@ -13,6 +13,7 @@ import type {
   SurveyRenderField,
 } from "@/features/survey/survey-answers";
 import { submitSurveyAction } from "@/features/survey/survey-response-actions";
+import { checkImageFile } from "@/features/survey/image-rules";
 import { honeypotName } from "@/features/survey/survey-spam";
 import {
   toSubmittedValues,
@@ -101,9 +102,17 @@ export function PublicSurveyForm({ survey, fields }: PublicSurveyFormProps) {
     setSubmitError(null);
 
     const result = validateSubmission(fields, toSubmittedValues(values));
+    const imageField = fields.find((field) => field.type === "IMAGE_UPLOAD");
+    const chosen = imageField ? values[imageField.key] : null;
+    const file = chosen instanceof File ? chosen : null;
+    const fileError = file ? checkImageFile(file) : null;
 
-    if (!result.ok) {
-      showErrors(result.errors);
+    if (!result.ok || (imageField && fileError)) {
+      const found = result.ok ? {} : { ...result.errors };
+
+      if (imageField && fileError) found[imageField.key] = fileError;
+
+      showErrors(found);
 
       return;
     }
@@ -116,6 +125,7 @@ export function PublicSurveyForm({ survey, fields }: PublicSurveyFormProps) {
     data.set("surveyId", String(survey.id));
     data.set("versionId", String(survey.versionId));
     data.set("answers", JSON.stringify(result.answers));
+    if (file) data.set("image", file);
     data.set(honeypotName, trap instanceof HTMLInputElement ? trap.value : "");
 
     startTransition(async () => {
