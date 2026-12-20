@@ -3,6 +3,7 @@ import { AdminGate } from "@/components/admin/admin-gate";
 import { AdminHeaderUser } from "@/components/admin/admin-header-user";
 import { AdminMobileNav } from "@/components/admin/admin-mobile-nav";
 import { AdminNav } from "@/components/admin/admin-nav";
+import { NotificationBell } from "@/components/admin/notification-bell";
 import { LogoutButton } from "@/components/admin/logout-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toaster } from "@/components/ui/sonner";
@@ -37,6 +38,9 @@ export default function AdminPortalLayout({
               fallback={<Skeleton className="hidden h-9 w-28 sm:block" />}
             >
               <AdminHeaderUser />
+            </Suspense>
+            <Suspense fallback={<Skeleton className="size-11" />}>
+              <NotificationBell />
             </Suspense>
             <LogoutButton />
           </div>
