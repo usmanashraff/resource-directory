@@ -34,3 +34,36 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Public directory
+
+The home page (`/`) lists approved resources. Everything is decided on the server and kept in the address (`q`, `category`, `sort`, `view`, `page`, `lat`, `lng`, `near`, `more`), so any view can be shared or reloaded.
+
+- **Only active resources.** One query function selects them, and the Read more query applies the same rule. A hidden resource cannot be listed or opened.
+- **Search** matches the name, address and category, ignoring case. `%` and `_` are searched as plain characters.
+- **Order.** By default a daily mix: a hash of the resource id and the UTC date, with the id as tie-breaker. It is the same all day for everyone, changes at midnight UTC, and never repeats or skips a resource across pages. Name A to Z, Name Z to A, or distance replace it.
+- **My Location.** The browser is asked only when the button is pressed. The position goes into the address, rounded to about 100 metres, and is never stored. Distance is the Haversine formula in SQL, shown in miles, and can be sorted nearest or farthest first. A resource with no map position is left out of a distance listing only. A refusal, timeout or missing support shows a message and the page keeps working.
+- **Open now** is worked out from the hours and time zone the respondent gave, in that time zone, including hours that run past midnight. Without both it shows nothing.
+
+### Where each survey answer appears
+
+The card shows what the survey's card mapping points at. Read more shows every answer, grouped under the survey's section headings, so a question an admin adds later appears there without code changes. The table describes the starter survey.
+
+| Survey question                                                             | Card                                        | Read more |
+| --------------------------------------------------------------------------- | ------------------------------------------- | --------- |
+| Practice Name, Provider Name                                                | Title                                       | Yes       |
+| Practice/Provider Category                                                  | Category badges                             | Yes       |
+| Street Address, City, State, ZIP Code                                       | Address                                     | Yes       |
+| Image                                                                       | Image (default picture when none)           | Yes       |
+| Specialty, Additional Information                                           | Short description (two lines)               | Yes       |
+| Main Phone Number                                                           | Phone link                                  | Yes       |
+| Website                                                                     | Website link                                | Yes       |
+| Office Hours (start and end day and time), Time Zone                        | Hours, and the Open now or Closed now badge | Yes       |
+| Age/Age Range of Patients Served                                            | Ages served                                 | Yes       |
+| Average Waiting Time                                                        | Average wait                                | Yes       |
+| Provider Gender                                                             |                                             | Yes       |
+| New patient questions: accepting, availability, same-day, online scheduling |                                             | Yes       |
+| Insurance plans                                                             |                                             | Yes       |
+| Languages                                                                   |                                             | Yes       |
+| Services and capabilities                                                   |                                             | Yes       |
+| Terms acknowledgement                                                       |                                             | Yes       |
