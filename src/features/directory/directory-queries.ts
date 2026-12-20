@@ -5,7 +5,11 @@ import {
   type DisplayData,
 } from "@/features/resource/resource-data";
 import { getImageUrl } from "@/lib/storage";
-import { directoryPageSize, type DirectoryFilters } from "./directory-filters";
+import {
+  directoryPageSize,
+  type DirectoryFilters,
+  type Location,
+} from "./directory-filters";
 
 export type DirectoryItem = {
   id: number;
@@ -16,6 +20,8 @@ export type DirectoryItem = {
   imageUrl: string;
   categories: string[];
   displayData: DisplayData;
+  /** Kilometres from the visitor, when they shared their position. */
+  distanceKm: number | null;
 };
 
 const emptyDisplayData: DisplayData = {
@@ -59,6 +65,14 @@ function buildWhere(filters: DirectoryFilters) {
     )`);
   }
 
+  if (filters.location) {
+    // Resources without a position cannot be placed, so they are left out of a
+    // distance listing only.
+    conditions.push(
+      Prisma.sql`r."latitude" IS NOT NULL AND r."longitude" IS NOT NULL`,
+    );
+  }
+
   return Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
 }
 
@@ -67,7 +81,23 @@ function buildWhere(filters: DirectoryFilters) {
  * id and the UTC date, so it is the same all day for everyone, changes at
  * midnight, and the id breaks ties so paging never repeats or skips a row.
  */
+/** Great-circle distance in kilometres between the visitor and a resource. */
+function buildDistance({ lat, lng }: Location) {
+  return Prisma.sql`(6371 * 2 * asin(sqrt(least(1,
+    power(sin(radians(r."latitude" - ${lat}) / 2), 2)
+    + cos(radians(${lat})) * cos(radians(r."latitude"))
+    * power(sin(radians(r."longitude" - ${lng}) / 2), 2)
+  ))))`;
+}
+
 function buildOrder(filters: DirectoryFilters) {
+  if (filters.location) {
+    const direction =
+      filters.near === "farthest" ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+
+    return Prisma.sql`ORDER BY ${buildDistance(filters.location)} ${direction}, r."id" ASC`;
+  }
+
   if (filters.sort === "az") {
     return Prisma.sql`ORDER BY lower(r."name") ASC, r."id" ASC`;
   }
@@ -84,16 +114,21 @@ export async function listDirectory(filters: DirectoryFilters) {
   const order = buildOrder(filters);
   const offset = (filters.page - 1) * directoryPageSize;
 
+  const distance = filters.location
+    ? buildDistance(filters.location)
+    : Prisma.sql`NULL::float8`;
+
   const [counts, idRows] = await Promise.all([
     prisma.$queryRaw<{ total: number }[]>`
       SELECT count(*)::int AS total FROM "Resource" r ${where}`,
-    prisma.$queryRaw<{ id: number }[]>`
-      SELECT r."id" FROM "Resource" r ${where} ${order}
+    prisma.$queryRaw<{ id: number; distance: number | null }[]>`
+      SELECT r."id", ${distance} AS distance FROM "Resource" r ${where} ${order}
       LIMIT ${directoryPageSize} OFFSET ${offset}`,
   ]);
 
   const total = counts[0]?.total ?? 0;
   const ids = idRows.map((row) => row.id);
+  const distances = new Map(idRows.map((row) => [row.id, row.distance]));
 
   const rows = await prisma.resource.findMany({
     where: { id: { in: ids }, isActive: true },
@@ -128,6 +163,7 @@ export async function listDirectory(filters: DirectoryFilters) {
       imageUrl: getImageUrl(row.imagePath),
       categories: row.categories.map((category) => category.name),
       displayData: displayData.success ? displayData.data : emptyDisplayData,
+      distanceKm: distances.get(id) ?? null,
     });
   }
 
