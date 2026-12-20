@@ -6,6 +6,7 @@ import { LayoutGrid, List, LocateFixed, Search, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useGeolocation } from "@/hooks/use-geolocation";
+import { trackCategoryUse } from "@/lib/analytics-client";
 import {
   buildDirectoryQuery,
   type DirectoryFilters,
@@ -71,6 +72,26 @@ export function DirectoryControls({
     const q = String(new FormData(event.currentTarget).get("q") ?? "").trim();
 
     go({ q });
+
+    // The search covers category names, so those categories were looked for.
+    if (q) {
+      const needle = q.toLowerCase();
+
+      trackCategoryUse(
+        "search",
+        categories.filter((category) =>
+          category.name.toLowerCase().includes(needle),
+        ),
+      );
+    }
+  }
+
+  function handleCategoryChange(value: string) {
+    go({ categoryId: value ? Number(value) : null });
+
+    const chosen = categories.find((category) => String(category.id) === value);
+
+    if (chosen) trackCategoryUse("filter", [chosen]);
   }
 
   function chooseView(view: DirectoryView) {
@@ -106,13 +127,7 @@ export function DirectoryControls({
         <select
           aria-label="Filter by category"
           value={filters.categoryId ?? ""}
-          onChange={(event) =>
-            go({
-              categoryId: event.target.value
-                ? Number(event.target.value)
-                : null,
-            })
-          }
+          onChange={(event) => handleCategoryChange(event.target.value)}
           className={selectClass}
         >
           <option value="">All categories</option>
