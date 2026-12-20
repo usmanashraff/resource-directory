@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AdminPage } from "@/components/admin/admin-page";
+import { CategoryUsageCard } from "@/components/admin/dashboard/category-usage-card";
 import { DashboardFilters } from "@/components/admin/dashboard/dashboard-filters";
 import { SessionsCard } from "@/components/admin/dashboard/sessions-card";
 import { StatCard } from "@/components/admin/dashboard/stat-card";
@@ -63,6 +64,10 @@ async function DashboardContent({ searchParams }: DashboardPageProps) {
           {numberFormatter.format(counts.admins)}
         </StatCard>
       </div>
+
+      <Suspense fallback={<Skeleton className="h-96 w-full" />}>
+        <CategoryUsageCard range={range} />
+      </Suspense>
     </section>
   );
 }
