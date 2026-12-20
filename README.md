@@ -29,11 +29,35 @@ To learn more about Next.js, take a look at the following resources:
 
 You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
 
-## Deploy on Vercel
+## Run with Docker
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+The database and a local mail server run in Docker for everyday work:
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+docker compose up -d db mailpit
+npm run dev
+```
+
+To run the whole app in a container instead, set `AUTH_SECRET` and the `POSTGRES_*` values in `.env` (see `.env.example`), then:
+
+```bash
+docker compose --profile app up --build
+```
+
+The `app` profile builds the `Dockerfile`, waits for the database, applies migrations (`prisma migrate deploy`), and serves the site at http://localhost:3000. Uploaded images are kept in the `uploads` volume. Emails sent by the app (invitations) land in Mailpit at http://localhost:8025. To create the first admin, run the seed once:
+
+```bash
+docker compose --profile app exec app npx prisma db seed
+```
+
+## Deployment
+
+Pull requests run `.github/workflows/ci.yml`: Prisma validate, Prettier, ESLint, typecheck, build and commit-message lint. Pushing to `dev` or `test` runs the same checks and then `.github/workflows/deploy.yml` deploys that branch to its Railway environment (`dev` to Development, `test` to Test).
+
+- **Migrations** run on Railway before each deploy, from `railway.json` (`npx prisma migrate deploy`). A database that misses a migration makes pages fail with "relation does not exist", so every Railway service must use this file.
+- **Seed** each new environment once to create the first admin: `railway run npx prisma db seed` against that environment, or from a one-off shell on the service.
+- **Secrets** live only in GitHub (one `RAILWAY_TOKEN` per GitHub environment, `RAILWAY_SERVICE` as a variable) and in Railway. `.env` is ignored by git.
+- **Railway variables** each environment needs: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (the public URL), `UPLOAD_DIR` (a mounted volume, for example `/data/uploads`), the `SMTP_*` values, and, for analytics, `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` (set before the build), `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONAL_API_KEY`.
 
 ## Public directory
 
