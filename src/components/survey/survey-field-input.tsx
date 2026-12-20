@@ -333,7 +333,13 @@ export function SurveyFieldInput({
       return shell(
         <>
           {termsText ? (
-            <div className="max-h-48 overflow-y-auto rounded-lg border bg-muted/40 p-3 text-sm whitespace-pre-line">
+            <div
+              // Focusable, so a keyboard user can scroll long terms.
+              tabIndex={0}
+              role="region"
+              aria-label="Terms and conditions"
+              className="max-h-48 overflow-y-auto rounded-lg border bg-muted/40 p-3 text-sm whitespace-pre-line focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            >
               {termsText}
             </div>
           ) : null}
