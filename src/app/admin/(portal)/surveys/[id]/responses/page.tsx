@@ -5,7 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
 import { ListPagination } from "@/components/admin/list-pagination";
 import { ResponseAnswers } from "@/components/admin/survey/response-answers";
-import { ResponseDetailSheet } from "@/components/admin/survey/response-detail-sheet";
+import { UrlSheet } from "@/components/admin/url-sheet";
 import { ResponseReviewForm } from "@/components/admin/survey/response-review-form";
 import { ResponseReviewSummary } from "@/components/admin/survey/response-review-summary";
 import { ResponseStatusBadge } from "@/components/admin/survey/response-status-badge";
@@ -106,7 +106,7 @@ async function ResponsesContent({ params, searchParams }: ResponsesPageProps) {
       />
 
       {detail ? (
-        <ResponseDetailSheet
+        <UrlSheet
           title={getResponseSummary(detail.definition, detail.answers).title}
           description={
             <span className="flex flex-wrap items-center gap-2">
@@ -128,7 +128,7 @@ async function ResponsesContent({ params, searchParams }: ResponsesPageProps) {
             answers={detail.answers}
             imagePath={detail.imagePath}
           />
-        </ResponseDetailSheet>
+        </UrlSheet>
       ) : null}
     </section>
   );
