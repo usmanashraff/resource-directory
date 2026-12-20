@@ -196,6 +196,10 @@ export async function getDirectoryDetail(id: number) {
     select: {
       name: true,
       imagePath: true,
+      categories: {
+        select: { id: true, name: true },
+        orderBy: { name: "asc" },
+      },
       response: {
         select: {
           answers: true,
@@ -216,6 +220,7 @@ export async function getDirectoryDetail(id: number) {
   return {
     name: row.name,
     imagePath: row.imagePath,
+    categories: row.categories,
     answers: row.response.answers as StoredAnswers,
     definition: definition.data,
   };
