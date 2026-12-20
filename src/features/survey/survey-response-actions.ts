@@ -6,6 +6,8 @@ import { fail, ok, type ActionResult } from "@/lib/action-result";
 import { getClientIp } from "@/lib/client-ip";
 import { prisma } from "@/lib/prisma";
 import { rateLimit } from "@/lib/rate-limit";
+import { storage } from "@/lib/storage";
+import { checkImageBytes, imageTypes, type ImageKind } from "./image-rules";
 import { surveyDefinitionSchema } from "./survey-definition";
 import { honeypotName } from "./survey-spam";
 import { validateSubmission } from "./survey-validation";
@@ -88,20 +90,67 @@ export async function submitSurveyAction(
 
   if (!definition.success) return fail(notAccepting);
 
-  const result = validateSubmission(definition.data.fields, answers);
+  const fields = definition.data.fields;
+  const imageField = fields.find((field) => field.type === "IMAGE_UPLOAD");
+  const upload = formData.get("image");
+  let image: { bytes: Uint8Array; kind: ImageKind } | null = null;
+  let imageError: string | null = null;
 
-  if (!result.ok) {
-    return fail("Please correct the highlighted questions.", result.errors);
+  if (imageField && upload instanceof File && upload.size > 0) {
+    // Look at the real bytes: the name and type a browser reports are not proof.
+    const bytes = new Uint8Array(await upload.arrayBuffer());
+    const checked = checkImageBytes(bytes);
+
+    if (checked.ok) {
+      image = { bytes, kind: checked.kind };
+    } else {
+      imageError = checked.error;
+    }
   }
 
-  await prisma.surveyResponse.create({
-    data: {
-      surveyId: surveyId.data,
-      versionId: versionId.data,
-      answers: result.answers,
-      senderHash: sender,
-    },
-  });
+  // Whether an image counts as given is decided here, never by the sender.
+  const submitted =
+    typeof answers === "object" && answers !== null && !Array.isArray(answers)
+      ? { ...answers }
+      : answers;
+
+  if (imageField && typeof submitted === "object" && submitted !== null) {
+    const values = submitted as Record<string, unknown>;
+
+    delete values[imageField.key];
+
+    if (image) values[imageField.key] = true;
+  }
+
+  const result = validateSubmission(fields, submitted);
+  const errors = result.ok ? {} : { ...result.errors };
+
+  if (imageField && imageError) errors[imageField.key] = imageError;
+
+  if (Object.keys(errors).length > 0 || !result.ok) {
+    return fail("Please correct the highlighted questions.", errors);
+  }
+
+  const imagePath = image
+    ? await storage.save(image.bytes, imageTypes[image.kind].extension)
+    : null;
+
+  try {
+    await prisma.surveyResponse.create({
+      data: {
+        surveyId: surveyId.data,
+        versionId: versionId.data,
+        answers: result.answers,
+        imagePath,
+        senderHash: sender,
+      },
+    });
+  } catch (error) {
+    // Do not leave a file behind that no response points to.
+    if (imagePath) await storage.remove(imagePath);
+
+    throw error;
+  }
 
   return ok(null);
 }
