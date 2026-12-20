@@ -34,9 +34,10 @@ ENV NODE_ENV=production \
     PORT=3000 \
     UPLOAD_DIR=/data/uploads
 COPY --from=build /app ./
-RUN mkdir -p /data/uploads && chown -R node:node /data /app
-USER node
+# Runs as root on purpose: Railway mounts its volumes as root, and a non-root
+# user could not write uploaded images to one. Railway does not accept VOLUME,
+# so the uploads folder is a volume added in its dashboard (UPLOAD_DIR=/data/uploads).
+RUN mkdir -p /data/uploads
 EXPOSE 3000
-VOLUME /data
 # Apply any new migrations, then start. The Prisma command is in node_modules.
 CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
