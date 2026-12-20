@@ -177,6 +177,7 @@ model Category {
   name      String     @unique
   createdAt DateTime   @default(now())
   resources Resource[]
+  events    AnalyticsEvent[]
 }
 
 model Resource {
@@ -234,4 +235,25 @@ model Notification {
 
   @@index([adminId, readAt])
   @@index([adminId, createdAt])
+}
+
+// How a visitor used a category on the public site.
+enum AnalyticsAction {
+  FILTER
+  SEARCH
+  VIEW
+}
+
+// One use of a category, written by the public site next to the PostHog event.
+// The name is copied so the history stays readable if the category is deleted.
+model AnalyticsEvent {
+  id           Int             @id @default(autoincrement())
+  action       AnalyticsAction
+  categoryId   Int?
+  category     Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryName String
+  createdAt    DateTime        @default(now())
+
+  @@index([createdAt])
+  @@index([categoryName, createdAt])
 }
