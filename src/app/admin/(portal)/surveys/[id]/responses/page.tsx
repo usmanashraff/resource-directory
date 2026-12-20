@@ -4,18 +4,28 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { AdminPage } from "@/components/admin/admin-page";
 import { ListPagination } from "@/components/admin/list-pagination";
+import { ResponseAnswers } from "@/components/admin/survey/response-answers";
+import { ResponseDetailSheet } from "@/components/admin/survey/response-detail-sheet";
+import { ResponseStatusBadge } from "@/components/admin/survey/response-status-badge";
 import { ResponseFilters } from "@/components/admin/survey/response-filters";
 import { ResponseList } from "@/components/admin/survey/response-list";
 import {
   buildResponsesQuery,
   parseResponseFilters,
 } from "@/features/survey/response-filters";
+import { getResponseSummary } from "@/features/survey/response-display";
 import {
   countResponsesByStatus,
+  getResponseForReview,
   getSurveyTitle,
   listResponses,
 } from "@/features/survey/response-queries";
 import { requireAdmin } from "@/lib/admin-auth";
+
+const dateFormatter = new Intl.DateTimeFormat("en", {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
 
 export const metadata: Metadata = { title: "Responses" };
 
@@ -46,9 +56,10 @@ async function ResponsesContent({ params, searchParams }: ResponsesPageProps) {
 
   const basePath = `/admin/surveys/${survey.id}/responses`;
   const filters = parseResponseFilters(await searchParams);
-  const [list, counts] = await Promise.all([
+  const [list, counts, detail] = await Promise.all([
     listResponses(survey.id, filters),
     countResponsesByStatus(survey.id),
+    filters.view ? getResponseForReview(survey.id, filters.view) : null,
   ]);
 
   // A page past the end (for example after a filter) goes to the last page.
@@ -79,15 +90,37 @@ async function ResponsesContent({ params, searchParams }: ResponsesPageProps) {
       <ResponseList
         items={list.items}
         filtered={filters.q !== "" || filters.status !== null}
+        getViewHref={(id) =>
+          `${basePath}${buildResponsesQuery({ ...filters, view: id })}`
+        }
       />
 
       <ListPagination
         page={filters.page}
         totalPages={list.totalPages}
         getHref={(page) =>
-          `${basePath}${buildResponsesQuery({ ...filters, page })}`
+          `${basePath}${buildResponsesQuery({ ...filters, page, view: null })}`
         }
       />
+
+      {detail ? (
+        <ResponseDetailSheet
+          title={getResponseSummary(detail.definition, detail.answers).title}
+          description={
+            <span className="flex flex-wrap items-center gap-2">
+              Submitted {dateFormatter.format(detail.submittedAt)}
+              <ResponseStatusBadge status={detail.status} />
+            </span>
+          }
+          closeHref={`${basePath}${buildResponsesQuery({ ...filters, view: null })}`}
+        >
+          <ResponseAnswers
+            definition={detail.definition}
+            answers={detail.answers}
+            imagePath={detail.imagePath}
+          />
+        </ResponseDetailSheet>
+      ) : null}
     </section>
   );
 }

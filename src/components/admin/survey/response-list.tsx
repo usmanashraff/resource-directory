@@ -1,5 +1,8 @@
+import Link from "next/link";
+import { Eye } from "lucide-react";
 import type { ResponseListItem } from "@/features/survey/response-queries";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -35,10 +38,29 @@ type ResponseListProps = {
   items: ResponseListItem[];
   /** True when a search or filter is applied, so an empty list reads right. */
   filtered: boolean;
+  /** The address that opens one response in the detail sheet. */
+  getViewHref: (id: number) => string;
 };
 
 /** A table on wide screens and a stack of cards on narrow ones. */
-export function ResponseList({ items, filtered }: ResponseListProps) {
+function ViewButton({ href, title }: { href: string; title: string }) {
+  return (
+    <Button
+      variant="outline"
+      nativeButton={false}
+      render={<Link href={href} scroll={false} />}
+    >
+      <Eye aria-hidden="true" />
+      View<span className="sr-only"> {title}</span>
+    </Button>
+  );
+}
+
+export function ResponseList({
+  items,
+  filtered,
+  getViewHref,
+}: ResponseListProps) {
   if (items.length === 0) {
     return (
       <div className="rounded-xl border border-dashed p-8 text-center">
@@ -64,6 +86,9 @@ export function ResponseList({ items, filtered }: ResponseListProps) {
               <TableHead>Category</TableHead>
               <TableHead>Submitted</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -79,6 +104,9 @@ export function ResponseList({ items, filtered }: ResponseListProps) {
                 <TableCell>
                   <ResponseStatusBadge status={item.status} />
                 </TableCell>
+                <TableCell>
+                  <ViewButton href={getViewHref(item.id)} title={item.title} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -93,7 +121,10 @@ export function ResponseList({ items, filtered }: ResponseListProps) {
             <p className="text-sm text-muted-foreground">
               Submitted {dateFormatter.format(item.submittedAt)}
             </p>
-            <ResponseStatusBadge status={item.status} />
+            <div>
+              <ResponseStatusBadge status={item.status} />
+            </div>
+            <ViewButton href={getViewHref(item.id)} title={item.title} />
           </li>
         ))}
       </ul>
