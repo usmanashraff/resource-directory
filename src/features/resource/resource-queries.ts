@@ -13,16 +13,23 @@ export type ResourceListItem = {
   createdAt: Date;
 };
 
+/** Makes % and _ in a search plain characters instead of wildcards. */
+function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
 function buildWhere(filters: ResourceFilters): Prisma.ResourceWhereInput {
   const where: Prisma.ResourceWhereInput = {};
 
   if (filters.q) {
+    const text = escapeLike(filters.q);
+
     where.OR = [
-      { name: { contains: filters.q, mode: "insensitive" } },
-      { address: { contains: filters.q, mode: "insensitive" } },
+      { name: { contains: text, mode: "insensitive" } },
+      { address: { contains: text, mode: "insensitive" } },
       {
         categories: {
-          some: { name: { contains: filters.q, mode: "insensitive" } },
+          some: { name: { contains: text, mode: "insensitive" } },
         },
       },
     ];
