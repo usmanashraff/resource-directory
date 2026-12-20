@@ -4,6 +4,8 @@ import {
   displayDataSchema,
   type DisplayData,
 } from "@/features/resource/resource-data";
+import { surveyDefinitionSchema } from "@/features/survey/survey-definition";
+import type { StoredAnswers } from "@/features/survey/response-display";
 import { getImageUrl } from "@/lib/storage";
 import {
   directoryPageSize,
@@ -181,4 +183,40 @@ export function listDirectoryCategories() {
     orderBy: { name: "asc" },
     select: { id: true, name: true },
   });
+}
+
+/**
+ * Every answer behind one resource, for the Read more drawer. Like the list,
+ * it only ever finds an active resource, and it returns nothing that
+ * identifies the respondent.
+ */
+export async function getDirectoryDetail(id: number) {
+  const row = await prisma.resource.findFirst({
+    where: { id, isActive: true },
+    select: {
+      name: true,
+      imagePath: true,
+      response: {
+        select: {
+          answers: true,
+          version: { select: { definition: true } },
+        },
+      },
+    },
+  });
+
+  if (!row) return null;
+
+  const definition = surveyDefinitionSchema.safeParse(
+    row.response.version.definition,
+  );
+
+  if (!definition.success) return null;
+
+  return {
+    name: row.name,
+    imagePath: row.imagePath,
+    answers: row.response.answers as StoredAnswers,
+    definition: definition.data,
+  };
 }
