@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { ListPagination } from "@/components/admin/list-pagination";
+import { ResponseAnswers } from "@/components/admin/survey/response-answers";
+import { UrlSheet } from "@/components/admin/url-sheet";
 import { DirectoryControls } from "@/components/directory/directory-controls";
 import {
   DirectoryCard,
@@ -15,6 +17,7 @@ import {
   parseDirectoryFilters,
 } from "@/features/directory/directory-filters";
 import {
+  getDirectoryDetail,
   listDirectory,
   listDirectoryCategories,
 } from "@/features/directory/directory-queries";
@@ -51,9 +54,10 @@ async function Directory({ searchParams }: HomeProps) {
   await connection();
 
   const filters = parseDirectoryFilters(await searchParams);
-  const [list, categories] = await Promise.all([
+  const [list, categories, detail] = await Promise.all([
     listDirectory(filters),
     listDirectoryCategories(),
+    filters.more ? getDirectoryDetail(filters.more) : null,
   ]);
 
   if (filters.page > list.totalPages) {
@@ -104,10 +108,26 @@ async function Directory({ searchParams }: HomeProps) {
         </ul>
       )}
 
+      {detail ? (
+        <UrlSheet
+          title={detail.name}
+          description="Everything this resource shared with us."
+          closeHref={`/${buildDirectoryQuery({ ...filters, more: null })}`}
+        >
+          <ResponseAnswers
+            definition={detail.definition}
+            answers={detail.answers}
+            imagePath={detail.imagePath}
+          />
+        </UrlSheet>
+      ) : null}
+
       <ListPagination
         page={filters.page}
         totalPages={list.totalPages}
-        getHref={(page) => `/${buildDirectoryQuery({ ...filters, page })}`}
+        getHref={(page) =>
+          `/${buildDirectoryQuery({ ...filters, page, more: null })}`
+        }
       />
     </div>
   );
