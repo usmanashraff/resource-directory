@@ -67,3 +67,19 @@ The card shows what the survey's card mapping points at. Read more shows every a
 | Languages                                                                   |                                             | Yes       |
 | Services and capabilities                                                   |                                             | Yes       |
 | Terms acknowledgement                                                       |                                             | Yes       |
+
+## Analytics and dashboard
+
+The dashboard (`/admin`) shows four stat cards and a bar chart of category use. Everything is filtered by a period taken from the address: `year`, `year` and `month`, or `from` and `to` days (a day or range of days wins over a year and month). Days are counted in UTC, and anything that is not understood shows all time.
+
+**Where the numbers come from (and why).**
+
+- **Website sessions** come from PostHog. The public home page runs `posthog-js` (page views and sessions only: no click capture, no recordings, and Do Not Track is respected). The dashboard asks PostHog’s Query API from the server with a personal API key that never reaches a browser. If PostHog is not set up or cannot be reached within 5 seconds, only that card says it is unavailable.
+- **The category chart** comes from our own `AnalyticsEvent` table. When a visitor filters by a category, searches for text that matches a category name, or opens a resource (each of its categories counts), the page sends a `category_used` event to PostHog and also to a rate-limited `POST /api/events`. Reading our own table makes the chart instant, exact to the day in SQL, free of PostHog API limits, and it still works if PostHog is down. The endpoint takes only an action and category ids, looks the names up in the database, accepts same-origin requests only and allows 120 requests a minute for each address.
+- **Resources, pending responses and admins** are current totals and ignore the period.
+
+| Variable                                              | Used by         | Notes                                                                                                               |
+| ----------------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_POSTHOG_KEY`, `NEXT_PUBLIC_POSTHOG_HOST` | the public site | Public. Read **at build time**, so set them before the build on Railway. Empty turns PostHog off.                   |
+| `POSTHOG_PROJECT_ID`, `POSTHOG_PERSONAL_API_KEY`      | the dashboard   | Secret, server only. Empty shows the sessions card as unavailable.                                                  |
+| `POSTHOG_API_HOST`                                    | the dashboard   | Optional. By default the API host is worked out from the public host (`us.i.posthog.com` becomes `us.posthog.com`). |
