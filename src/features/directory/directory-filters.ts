@@ -18,6 +18,8 @@ export type DirectoryFilters = {
   /** The visitor's position, read from the address and never stored. */
   location: Location | null;
   near: DirectoryNear;
+  /** The resource open in the Read more drawer, if any. */
+  more: number | null;
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -43,6 +45,7 @@ export function parseDirectoryFilters(raw: RawParams): DirectoryFilters {
   const lat = latSchema.safeParse(first(raw.lat));
   const lng = lngSchema.safeParse(first(raw.lng));
   const near = nearSchema.safeParse(first(raw.near));
+  const more = idSchema.safeParse(first(raw.more));
   // A position needs both numbers. Missing or empty values are not zero.
   const hasLocation =
     lat.success && lng.success && !!first(raw.lat) && !!first(raw.lng);
@@ -56,6 +59,7 @@ export function parseDirectoryFilters(raw: RawParams): DirectoryFilters {
     categoryId: category.success ? category.data : null,
     location: hasLocation ? { lat: lat.data, lng: lng.data } : null,
     near: near.success ? near.data : "nearest",
+    more: more.success ? more.data : null,
   };
 }
 
@@ -72,6 +76,7 @@ export function buildDirectoryQuery(filters: DirectoryFilters) {
     params.set("lng", String(filters.location.lng));
     if (filters.near !== "nearest") params.set("near", filters.near);
   }
+  if (filters.more) params.set("more", String(filters.more));
   if (filters.page > 1) params.set("page", String(filters.page));
 
   const query = params.toString();
