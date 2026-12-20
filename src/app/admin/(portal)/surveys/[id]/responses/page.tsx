@@ -6,6 +6,8 @@ import { AdminPage } from "@/components/admin/admin-page";
 import { ListPagination } from "@/components/admin/list-pagination";
 import { ResponseAnswers } from "@/components/admin/survey/response-answers";
 import { ResponseDetailSheet } from "@/components/admin/survey/response-detail-sheet";
+import { ResponseReviewForm } from "@/components/admin/survey/response-review-form";
+import { ResponseReviewSummary } from "@/components/admin/survey/response-review-summary";
 import { ResponseStatusBadge } from "@/components/admin/survey/response-status-badge";
 import { ResponseFilters } from "@/components/admin/survey/response-filters";
 import { ResponseList } from "@/components/admin/survey/response-list";
@@ -114,6 +116,13 @@ async function ResponsesContent({ params, searchParams }: ResponsesPageProps) {
           }
           closeHref={`${basePath}${buildResponsesQuery({ ...filters, view: null })}`}
         >
+          <div className="mb-6">
+            {detail.status === "PENDING" ? (
+              <ResponseReviewForm responseId={detail.id} />
+            ) : (
+              <ResponseReviewSummary response={detail} />
+            )}
+          </div>
           <ResponseAnswers
             definition={detail.definition}
             answers={detail.answers}
