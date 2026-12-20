@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { ListPagination } from "@/components/admin/list-pagination";
 import { PostHogProvider } from "@/components/analytics/posthog-provider";
 import { TrackCategoryView } from "@/components/analytics/track-category-view";
+import { RegisterServiceWorker } from "@/components/pwa/register-service-worker";
 import { ResponseAnswers } from "@/components/admin/survey/response-answers";
 import { UrlSheet } from "@/components/admin/url-sheet";
 import { DirectoryControls } from "@/components/directory/directory-controls";
@@ -32,6 +33,7 @@ export default function Home({ searchParams }: HomeProps) {
   return (
     <>
       <PostHogProvider />
+      <RegisterServiceWorker />
       <SiteHeader />
       <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6">
         <div className="space-y-1">

@@ -11,6 +11,26 @@ const nextConfig: NextConfig = {
     },
   },
   partialPrefetching: true,
+  async headers() {
+    return [
+      {
+        // The browser must always look for a new worker, and may run it for the
+        // whole site.
+        source: "/sw.js",
+        headers: [
+          {
+            key: "Content-Type",
+            value: "application/javascript; charset=utf-8",
+          },
+          {
+            key: "Cache-Control",
+            value: "no-cache, no-store, must-revalidate",
+          },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
