@@ -13,10 +13,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 
-type ResponseDetailSheetProps = {
+type UrlSheetProps = {
   title: string;
   description: ReactNode;
-  /** Where to go when the sheet is closed: the list without the open response. */
+  /** Where to go when the sheet is closed. */
   closeHref: string;
   children: ReactNode;
 };
@@ -25,12 +25,12 @@ type ResponseDetailSheetProps = {
  * A side sheet that is open whenever it is rendered. The page decides that
  * from the address, so closing it means going back to the list.
  */
-export function ResponseDetailSheet({
+export function UrlSheet({
   title,
   description,
   closeHref,
   children,
-}: ResponseDetailSheetProps) {
+}: UrlSheetProps) {
   const router = useRouter();
 
   return (
