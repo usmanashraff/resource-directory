@@ -92,9 +92,9 @@ function ItemBody({ item, now, readMoreHref }: DirectoryItemProps) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-3">
       <div className="space-y-2">
-        <h3 className="text-lg leading-snug font-semibold break-words">
+        <h2 className="text-lg leading-snug font-semibold break-words">
           {item.name}
-        </h3>
+        </h2>
         <div className="flex flex-wrap gap-1.5">
           {item.categories.map((category) => (
             <Badge key={category} variant="outline">
