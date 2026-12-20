@@ -1,6 +1,7 @@
 import { hash } from "bcryptjs";
 import { z } from "zod";
 import { prisma } from "../src/lib/prisma";
+import { seedSampleResources } from "./seed-resources";
 import { seedDefaultSurvey } from "./seed-survey";
 
 const seedAdminSchema = z.object({
@@ -43,6 +44,7 @@ async function main() {
   console.info("Initial admin seed completed.");
 
   await seedDefaultSurvey(prisma);
+  await seedSampleResources(prisma);
 }
 
 main()
