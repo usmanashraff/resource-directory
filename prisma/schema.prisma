@@ -34,6 +34,7 @@ model Admin {
   updatedAt    DateTime    @updatedAt
 
   reviewedResponses SurveyResponse[]
+  invitationsSent   AdminInvitation[] @relation("InvitationsSent")
 }
 
 enum SurveyStatus {
@@ -201,4 +202,21 @@ model Resource {
   categories  Category[]
 
   @@index([isActive])
+}
+
+// An invitation to become an admin. Only a hash of the emailed token is kept,
+// so a leaked database cannot be used to accept one.
+model AdminInvitation {
+  id          Int       @id @default(autoincrement())
+  email       String
+  role        AdminRole
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  // Set when the invitation is accepted. A used invitation never works again.
+  usedAt      DateTime?
+  invitedById Int?
+  invitedBy   Admin?    @relation("InvitationsSent", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
 }
