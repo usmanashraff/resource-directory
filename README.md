@@ -44,25 +44,25 @@ cp .env.example .env          # then fill in the values (see below)
 npm install                   # also runs `prisma generate`
 docker compose up -d db mailpit
 npx prisma migrate deploy     # create the tables
-npx prisma db seed            # first admin and the starter survey
+npx prisma db seed            # first admin, starter survey, sample categories and resources
 npm run dev                   # http://localhost:3000
 ```
 
-Sign in at `/admin` with the `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from your `.env`. The seed is safe to run again: it never changes an existing admin or survey.
+Sign in at `/admin` with the `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from your `.env`. The seed is safe to run again: it never changes an existing admin or survey, and it adds the sample resources only when no resources exist yet. They are made-up practices in eight US cities, with coordinates, so search, filters and distance sorting work straight away.
 
 ### Scripts
 
-| Command                     | What it does                                           |
-| --------------------------- | ------------------------------------------------------ |
-| `npm run dev`               | Development server                                     |
-| `npm run build`             | Production build                                       |
-| `npm start`                 | Serve the production build                             |
-| `npm run lint`              | ESLint                                                 |
-| `npm run typecheck`         | Generate route types, then `tsc --noEmit`              |
-| `npm run format:check`      | Prettier check                                         |
-| `npx prisma migrate dev`    | Create and apply a migration while developing          |
-| `npx prisma migrate deploy` | Apply existing migrations (used in Docker and Railway) |
-| `npx prisma db seed`        | Seed the first admin and the starter survey            |
+| Command                     | What it does                                            |
+| --------------------------- | ------------------------------------------------------- |
+| `npm run dev`               | Development server                                      |
+| `npm run build`             | Production build                                        |
+| `npm start`                 | Serve the production build                              |
+| `npm run lint`              | ESLint                                                  |
+| `npm run typecheck`         | Generate route types, then `tsc --noEmit`               |
+| `npm run format:check`      | Prettier check                                          |
+| `npx prisma migrate dev`    | Create and apply a migration while developing           |
+| `npx prisma migrate deploy` | Apply existing migrations (used in Docker and Railway)  |
+| `npx prisma db seed`        | Seed the admin, survey, categories and sample resources |
 
 There is no automated test suite. Behaviour was checked by hand in the browser and with throwaway scripts, and CI runs the checks listed under Deployment.
 
@@ -183,7 +183,7 @@ docker compose --profile app exec app npx prisma db seed
 Pull requests run `.github/workflows/ci.yml`: Prisma validate, Prettier, ESLint, typecheck, build and commit-message lint. Pushing to `dev` or `test` runs the same checks and then `.github/workflows/deploy.yml` deploys that branch to its Railway environment (`dev` to Development, `test` to Test).
 
 - **Migrations** run on Railway before each deploy, from `railway.json` (`npx prisma migrate deploy`). A database that misses a migration makes pages fail with "relation does not exist", so every Railway service must use this file.
-- **Seed** each new environment once to create the first admin: `railway run npx prisma db seed` against that environment, or from a one-off shell on the service.
+- **Seed** each new environment once to create the first admin, the starter survey and the sample categories and resources: `railway run npx prisma db seed` against that environment, or from a one-off shell on the service.
 - **Secrets** live only in GitHub (one `RAILWAY_TOKEN` per GitHub environment, `RAILWAY_SERVICE` as a variable) and in Railway. `.env` is ignored by git.
 - **Railway variables** each environment needs: `DATABASE_URL`, `AUTH_SECRET`, `AUTH_URL` (the public URL), `UPLOAD_DIR` (a mounted volume, for example `/data/uploads`), the `SMTP_*` values, and, for analytics, `NEXT_PUBLIC_POSTHOG_KEY` and `NEXT_PUBLIC_POSTHOG_HOST` (set before the build), `POSTHOG_PROJECT_ID` and `POSTHOG_PERSONAL_API_KEY`.
 
