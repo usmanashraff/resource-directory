@@ -26,3 +26,18 @@ export function parseResponseFilters(
     page: page.success ? page.data : 1,
   };
 }
+
+/** Builds the query string for the responses page. Empty values are left out. */
+export function buildResponsesQuery(filters: Partial<ResponseFilters>) {
+  const params = new URLSearchParams();
+
+  if (filters.q) params.set("q", filters.q);
+  if (filters.status) params.set("status", filters.status);
+  if (filters.page && filters.page > 1) {
+    params.set("page", String(filters.page));
+  }
+
+  const query = params.toString();
+
+  return query ? `?${query}` : "";
+}
