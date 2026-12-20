@@ -4,6 +4,9 @@ export const directoryPageSize = 10;
 
 export type DirectorySort = "az" | "za";
 export type DirectoryView = "card" | "list";
+export type DirectoryNear = "nearest" | "farthest";
+
+export type Location = { lat: number; lng: number };
 
 export type DirectoryFilters = {
   q: string;
@@ -12,6 +15,9 @@ export type DirectoryFilters = {
   view: DirectoryView;
   page: number;
   categoryId: number | null;
+  /** The visitor's position, read from the address and never stored. */
+  location: Location | null;
+  near: DirectoryNear;
 };
 
 type RawParams = Record<string, string | string[] | undefined>;
@@ -19,6 +25,9 @@ type RawParams = Record<string, string | string[] | undefined>;
 const idSchema = z.coerce.number().int().min(1);
 const sortSchema = z.enum(["az", "za"]);
 const viewSchema = z.enum(["card", "list"]);
+const nearSchema = z.enum(["nearest", "farthest"]);
+const latSchema = z.coerce.number().min(-90).max(90);
+const lngSchema = z.coerce.number().min(-180).max(180);
 
 function first(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -31,12 +40,22 @@ export function parseDirectoryFilters(raw: RawParams): DirectoryFilters {
   const page = idSchema.safeParse(first(raw.page));
   const category = idSchema.safeParse(first(raw.category));
 
+  const lat = latSchema.safeParse(first(raw.lat));
+  const lng = lngSchema.safeParse(first(raw.lng));
+  const near = nearSchema.safeParse(first(raw.near));
+  // A position needs both numbers. Missing or empty values are not zero.
+  const hasLocation =
+    lat.success && lng.success && !!first(raw.lat) && !!first(raw.lng);
+
   return {
     q: (first(raw.q) ?? "").trim().slice(0, 100),
-    sort: sort.success ? sort.data : null,
+    // Sorting by distance replaces sorting by name, so only one is ever active.
+    sort: sort.success && !hasLocation ? sort.data : null,
     view: view.success ? view.data : "card",
     page: page.success ? page.data : 1,
     categoryId: category.success ? category.data : null,
+    location: hasLocation ? { lat: lat.data, lng: lng.data } : null,
+    near: near.success ? near.data : "nearest",
   };
 }
 
@@ -48,6 +67,11 @@ export function buildDirectoryQuery(filters: DirectoryFilters) {
   if (filters.sort) params.set("sort", filters.sort);
   if (filters.view !== "card") params.set("view", filters.view);
   if (filters.categoryId) params.set("category", String(filters.categoryId));
+  if (filters.location) {
+    params.set("lat", String(filters.location.lat));
+    params.set("lng", String(filters.location.lng));
+    if (filters.near !== "nearest") params.set("near", filters.near);
+  }
   if (filters.page > 1) params.set("page", String(filters.page));
 
   const query = params.toString();
