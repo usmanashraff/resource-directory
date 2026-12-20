@@ -47,7 +47,12 @@ async function AdminsContent() {
         <InviteAdminDialog roles={[...roles]} />
       </div>
 
-      <AdminList admins={admins} />
+      <AdminList
+        admins={admins}
+        actorId={actor.id}
+        actorRole={actor.role}
+        roles={[...roles]}
+      />
       <InvitationList invitations={invitations} now={new Date()} />
     </section>
   );
