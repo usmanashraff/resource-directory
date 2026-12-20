@@ -112,7 +112,7 @@ export function SurveyFieldInput({
     );
 
     return asGroup ? (
-      <fieldset className="space-y-2" aria-describedby={describedBy}>
+      <fieldset id={id} className="space-y-2" aria-describedby={describedBy}>
         <legend className="mb-1 text-sm font-medium">{label}</legend>
         {control}
         {footer}
