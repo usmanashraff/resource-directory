@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Inbox } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { AdminPage } from "@/components/admin/admin-page";
 import { SurveyEditor } from "@/components/admin/survey/survey-editor";
 import { SurveyStatusBadge } from "@/components/admin/survey/survey-status-badge";
@@ -61,6 +62,14 @@ async function EditSurveyContent({ params }: EditSurveyPageProps) {
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-semibold break-words">{survey.title}</h1>
           <SurveyStatusBadge status={survey.status} />
+          <Button
+            variant="outline"
+            nativeButton={false}
+            render={<Link href={`/admin/surveys/${survey.id}/responses`} />}
+          >
+            <Inbox aria-hidden="true" />
+            Responses
+          </Button>
         </div>
       </div>
 
