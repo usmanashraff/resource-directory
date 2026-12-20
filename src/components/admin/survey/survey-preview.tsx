@@ -6,6 +6,7 @@ import type {
   AnswerValues,
   SurveyRenderField,
 } from "@/features/survey/survey-answers";
+import { SurveyHeader } from "@/components/survey/survey-header";
 import { SurveyFormFields } from "@/components/survey/survey-form-fields";
 import { Button } from "@/components/ui/button";
 
@@ -30,10 +31,6 @@ export function SurveyPreview({ survey, fields }: SurveyPreviewProps) {
     setValues((current) => ({ ...current, [key]: value }));
   }
 
-  const contact = [survey.contactName, survey.contactEmail]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
@@ -42,20 +39,14 @@ export function SurveyPreview({ survey, fields }: SurveyPreviewProps) {
       </p>
 
       <div className="max-w-2xl space-y-6 rounded-xl border p-4 sm:p-6">
-        <header className="space-y-3">
-          <h2 className="text-2xl font-semibold break-words">{survey.title}</h2>
-          {survey.introText ? (
-            <p className="whitespace-pre-line">{survey.introText}</p>
-          ) : null}
-          {survey.deadlineText ? (
-            <p className="text-sm font-medium">{survey.deadlineText}</p>
-          ) : null}
-          {contact ? (
-            <p className="text-sm text-muted-foreground">
-              Questions? Contact {contact}
-            </p>
-          ) : null}
-        </header>
+        <SurveyHeader
+          titleAs="h2"
+          title={survey.title}
+          introText={survey.introText}
+          deadlineText={survey.deadlineText}
+          contactName={survey.contactName}
+          contactEmail={survey.contactEmail}
+        />
 
         {fields.length === 0 ? (
           <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
