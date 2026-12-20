@@ -102,3 +102,49 @@ export async function getSurveyTitle(surveyId: number) {
     select: { id: true, title: true },
   });
 }
+
+/** One response with the version it was answered against, for review. */
+export async function getResponseForReview(
+  surveyId: number,
+  responseId: number,
+) {
+  const row = await prisma.surveyResponse.findFirst({
+    where: { id: responseId, surveyId },
+    select: {
+      id: true,
+      status: true,
+      submittedAt: true,
+      answers: true,
+      imagePath: true,
+      reviewedAt: true,
+      reviewNote: true,
+      reviewedBy: { select: { name: true } },
+      resource: { select: { id: true } },
+      version: { select: { version: true, definition: true } },
+    },
+  });
+
+  if (!row) return null;
+
+  const definition = surveyDefinitionSchema.safeParse(row.version.definition);
+
+  if (!definition.success) return null;
+
+  return {
+    id: row.id,
+    status: row.status,
+    submittedAt: row.submittedAt,
+    answers: row.answers as StoredAnswers,
+    imagePath: row.imagePath,
+    reviewedAt: row.reviewedAt,
+    reviewNote: row.reviewNote,
+    reviewerName: row.reviewedBy?.name ?? null,
+    resourceId: row.resource?.id ?? null,
+    surveyVersion: row.version.version,
+    definition: definition.data,
+  };
+}
+
+export type ResponseForReview = NonNullable<
+  Awaited<ReturnType<typeof getResponseForReview>>
+>;
