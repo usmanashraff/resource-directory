@@ -28,12 +28,22 @@ export function SurveyEditor({ survey, publishInfo }: SurveyEditorProps) {
 
   return (
     <Tabs defaultValue="settings">
-      <TabsList>
-        <TabsTrigger value="settings">Settings</TabsTrigger>
-        <TabsTrigger value="fields">Fields</TabsTrigger>
-        <TabsTrigger value="card">Card</TabsTrigger>
-        <TabsTrigger value="preview">Preview</TabsTrigger>
-        <TabsTrigger value="publish">Publish</TabsTrigger>
+      <TabsList className="h-auto w-full flex-wrap justify-start">
+        <TabsTrigger value="settings" className="min-h-11 px-3">
+          Settings
+        </TabsTrigger>
+        <TabsTrigger value="fields" className="min-h-11 px-3">
+          Fields
+        </TabsTrigger>
+        <TabsTrigger value="card" className="min-h-11 px-3">
+          Card
+        </TabsTrigger>
+        <TabsTrigger value="preview" className="min-h-11 px-3">
+          Preview
+        </TabsTrigger>
+        <TabsTrigger value="publish" className="min-h-11 px-3">
+          Publish
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="settings" className="pt-4">
